@@ -10,6 +10,8 @@
       "Bash(git push:*)",
       "Bash(wtm cleanup:*)",
       "Bash(yes:*)",
+      "Bash(gh api repos/EscrowSafe/web/issues/*/comments:*)",
+      "Bash(gh api -X PATCH repos/EscrowSafe/web/issues/*:*)",
       "Bash(gh api repos/EscrowSafe/web/pulls/comments/*/replies *)",
       "Bash(gh api repos/EscrowSafe/web/pulls/*/comments/*/replies *)",
       "Bash(gh api graphql *)",
@@ -59,7 +61,9 @@
       "$defaults",
       "Bash(gh issue list:*)",
       "Bash(gh pr checks:*)",
-      "Bash(gh project item-list:*)"
+      "Bash(gh project item-list:*)",
+      "Bash(gh api repos/EscrowSafe/web/issues/*/comments:*)",
+      "Bash(gh api -X PATCH repos/EscrowSafe/web/issues/*:*)"
     ],
     "soft_deny": [
       "$defaults",

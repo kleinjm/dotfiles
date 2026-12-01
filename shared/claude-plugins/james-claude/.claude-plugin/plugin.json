@@ -1,0 +1,11 @@
+{
+  "name": "james-claude",
+  "version": "0.1.0",
+  "description": "James's personal Claude Code mods: an issue and pull request band above the prompt",
+  "license": "MIT",
+  "author": {
+    "name": "James Klein",
+    "url": "https://github.com/kleinjm"
+  },
+  "types": "./types/index.d.ts"
+}

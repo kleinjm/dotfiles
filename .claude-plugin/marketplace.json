@@ -1,0 +1,15 @@
+{
+  "name": "kleinjm-dotfiles",
+  "description": "James Klein's personal Claude Code plugins, kept in his dotfiles",
+  "owner": {
+    "name": "James Klein",
+    "url": "https://github.com/kleinjm"
+  },
+  "plugins": [
+    {
+      "name": "james-claude",
+      "source": "./shared/claude-plugins/james-claude",
+      "description": "James's personal Claude Code mods: an issue and pull request band above the prompt"
+    }
+  ]
+}

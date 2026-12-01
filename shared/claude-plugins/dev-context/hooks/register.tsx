@@ -64,13 +64,13 @@ const QUERY = `query($o:String!,$p:String!,$n:Int!){
   }
 }`
 
-async function refresh($: any): Promise<void> {
+async function refresh($: any): Promise<string> {
   const at = await read($, issue)
 
   if (at === null) {
     await update($, line, () => null)
 
-    return
+    return 'no issue tracked'
   }
 
   const cwd = await $.session.cwd()
@@ -83,10 +83,16 @@ async function refresh($: any): Promise<void> {
   const repo = named.exitCode === 0 ? named.stdout.trim() : ''
   const [owner, name] = repo.split('/')
 
-  if (branch === '' || owner === undefined || name === undefined) {
+  if (branch === '') {
     await update($, line, () => null)
 
-    return
+    return 'git: no branch here'
+  }
+
+  if (owner === undefined || name === undefined) {
+    await update($, line, () => null)
+
+    return `gh repo view failed: ${named.stderr.trim().split('\n')[0] ?? ''}`
   }
 
   const path =
@@ -98,6 +104,7 @@ async function refresh($: any): Promise<void> {
   )
 
   let prs: Pr[] = []
+  let note = ''
 
   if (linked.exitCode === 0) {
     try {
@@ -106,13 +113,18 @@ async function refresh($: any): Promise<void> {
         url: pr.url,
         status: statusOf(pr),
       }))
+      note = `${prs.length} linked PR${prs.length === 1 ? '' : 's'}`
     } catch {
-      prs = []
+      note = 'gh returned something unreadable'
     }
+  } else {
+    note = `gh api failed: ${linked.stderr.trim().split('\n')[0] ?? ''}`
   }
 
   await update($, line, () => ({ branch, repo, prs }))
   await $.ui.invalidate('ui.render')
+
+  return `${repo} on ${branch}, ${note}`
 }
 
 export const register: Register = on => {
@@ -152,9 +164,9 @@ export const register: Register = on => {
     }
 
     await update($, issue, () => asked)
-    void refresh($)
+    const said = await refresh($)
 
-    return { text: `Tracking issue #${asked}.` }
+    return { text: `Tracking issue #${asked} — ${said}` }
   })
 
   on('turn.complete', async ($, e, next) => {

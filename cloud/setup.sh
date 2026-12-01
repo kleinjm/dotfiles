@@ -57,4 +57,5 @@ with open(path, "w") as f:
     json.dump(data, f, indent=2)
 PY
 
-echo "dotfiles cloud setup: $(git -C "$DEST" rev-parse --short HEAD) installed into $CLAUDE_DIR"
+echo "dotfiles cloud setup: $(git -C "$DEST" rev-parse --short HEAD) $(git -C "$DEST" log -1 --format=%cs) installed into $CLAUDE_DIR"
+echo "dotfiles cloud setup: mods $(ls "$CLAUDE_DIR/skills" | tr '\n' ' ')"

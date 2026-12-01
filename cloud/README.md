@@ -58,6 +58,13 @@ The setup log now prints the commit date and the names under `skills/`, so
 compare that date against `git log -1 --format=%cs origin/main` before
 believing anything a session says about what is in the repo.
 
+`settings.cloud.json` therefore adds a `SessionStart` hook that runs the same
+`setup.sh` again at the start of every session, writing to
+`/tmp/dotfiles-setup.log`. The environment snapshot only has to be rebuilt once
+for that hook to exist; after that each session re-fetches `main` on its own and
+a pushed change needs no rebuild. Read that log first when something looks
+stale.
+
 ## Verifying a change
 
 `setup.sh` runs from `main`, so push first. Then start a read-only session and read its answer on claude.ai (the CLI can't read cloud transcripts):

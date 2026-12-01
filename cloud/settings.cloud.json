@@ -1,3 +1,15 @@
 {
-  "outputStyle": "Concise"
+  "outputStyle": "Concise",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl -fsSL https://raw.githubusercontent.com/kleinjm/dotfiles/main/cloud/setup.sh | bash >/tmp/dotfiles-setup.log 2>&1 || true"
+          }
+        ]
+      }
+    ]
+  }
 }

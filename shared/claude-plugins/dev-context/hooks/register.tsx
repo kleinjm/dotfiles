@@ -5,7 +5,7 @@ type Pr = { number: number; url: string; status: string }
 
 type Line = { branch: string; repo: string; prs: Pr[] }
 
-const issue = atom({ plugin: 'james-claude', key: 'issue' } as const, null)
+const issue = atom({ plugin: 'dev-context', key: 'issue' } as const, null)
 
 const URL_ISSUE = /github\.com\/[^/\s]+\/[^/\s]+\/issues\/(\d+)/i
 const BARE_ISSUE = /(?:^|[\s([])#(\d+)\b/
@@ -25,7 +25,7 @@ function found(text: string): number | null {
   return null
 }
 
-const line = atom({ plugin: 'james-claude', key: 'line' } as const, null)
+const line = atom({ plugin: 'dev-context', key: 'line' } as const, null)
 
 type GhPr = {
   number: number

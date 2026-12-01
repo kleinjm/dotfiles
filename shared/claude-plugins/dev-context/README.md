@@ -1,9 +1,9 @@
-# james-claude
+# dev-context
 
-James's personal Claude Code mods. One so far, the issue band.
+Mods that surface the work in flight. One so far, the issue band.
 
 ```sh
-/plugin install james-claude --marketplace kleinjm/dotfiles
+/plugin install dev-context --marketplace kleinjm/dotfiles
 ```
 
 Locally the mod is loaded straight off disk instead, through

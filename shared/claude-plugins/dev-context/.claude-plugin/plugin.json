@@ -1,7 +1,7 @@
 {
-  "name": "james-claude",
+  "name": "dev-context",
   "version": "0.1.0",
-  "description": "James's personal Claude Code mods: an issue and pull request band above the prompt",
+  "description": "Surfaces the work in flight: an issue and pull request band above the prompt",
   "license": "MIT",
   "author": {
     "name": "James Klein",

@@ -1,6 +1,6 @@
 declare module 'claude-code' {
   interface PluginState {
-    'james-claude': {
+    'dev-context': {
       issue: number | null
       line: {
         branch: string

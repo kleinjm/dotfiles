@@ -53,6 +53,62 @@ function statusOf(pr: GhPr): string {
   return 'Open'
 }
 
+type TimelineEvent = {
+  event?: string
+  source?: {
+    issue?: {
+      number?: number
+      html_url?: string
+      state?: string
+      draft?: boolean
+      auto_merge?: unknown
+      pull_request?: { merged_at?: string | null }
+    }
+  }
+}
+
+function repoOf(url: string): string {
+  const hit = /github\.com[:/]+([^/]+)\/(.+?)(?:\.git)?$/.exec(url)
+
+  return hit?.[1] !== undefined && hit[2] !== undefined
+    ? `${hit[1]}/${hit[2]}`
+    : ''
+}
+
+function restStatusOf(pr: NonNullable<NonNullable<TimelineEvent['source']>['issue']>): string {
+  if (pr.pull_request?.merged_at != null) return 'Merged'
+  if (pr.state === 'closed') return 'Closed'
+  if (pr.draft === true) return 'Draft'
+  if (pr.auto_merge != null) return 'Queued'
+
+  return 'Open'
+}
+
+function mentionedIn(events: TimelineEvent[]): Pr[] {
+  const seen = new Map<number, Pr>()
+
+  for (const one of events) {
+    const pr = one.source?.issue
+
+    if (
+      one.event !== 'cross-referenced' ||
+      pr?.pull_request == null ||
+      pr.number === undefined ||
+      pr.html_url === undefined
+    ) {
+      continue
+    }
+
+    seen.set(pr.number, {
+      number: pr.number,
+      url: pr.html_url,
+      status: restStatusOf(pr),
+    })
+  }
+
+  return [...seen.values()].sort((a, b) => a.number - b.number)
+}
+
 const QUERY = `query($o:String!,$p:String!,$n:Int!){
   repository(owner:$o,name:$p){
     issue(number:$n){
@@ -76,11 +132,10 @@ async function refresh($: any): Promise<string> {
   const cwd = await $.session.cwd()
   const git = await $.process.run(['git', 'branch', '--show-current'], { cwd })
   const branch = git.exitCode === 0 ? git.stdout.trim() : ''
-  const named = await $.process.run(
-    ['gh', 'repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'],
-    { cwd },
-  )
-  const repo = named.exitCode === 0 ? named.stdout.trim() : ''
+  const remote = await $.process.run(['git', 'remote', 'get-url', 'origin'], {
+    cwd,
+  })
+  const repo = repoOf(remote.exitCode === 0 ? remote.stdout.trim() : '')
   const [owner, name] = repo.split('/')
 
   if (branch === '') {
@@ -89,10 +144,10 @@ async function refresh($: any): Promise<string> {
     return 'git: no branch here'
   }
 
-  if (owner === undefined || name === undefined) {
+  if (repo === '' || owner === undefined || name === undefined) {
     await update($, line, () => null)
 
-    return `gh repo view failed: ${named.stderr.trim().split('\n')[0] ?? ''}`
+    return 'git: no github origin'
   }
 
   const path =
@@ -118,7 +173,22 @@ async function refresh($: any): Promise<string> {
       note = 'gh returned something unreadable'
     }
   } else {
-    note = `gh api failed: ${linked.stderr.trim().split('\n')[0] ?? ''}`
+    const rest = await $.process.run(
+      ['gh', 'api', `repos/${owner}/${name}/issues/${at}/timeline?per_page=100`,
+        '-H', 'Accept: application/vnd.github+json'],
+      { cwd },
+    )
+
+    if (rest.exitCode !== 0) {
+      note = `gh api failed: ${rest.stderr.trim().split('\n')[0] ?? ''}`
+    } else {
+      try {
+        prs = mentionedIn(JSON.parse(rest.stdout) as TimelineEvent[])
+        note = `${prs.length} PR${prs.length === 1 ? '' : 's'} mentioning it (REST)`
+      } catch {
+        note = 'gh returned something unreadable'
+      }
+    }
   }
 
   await update($, line, () => ({ branch, repo, prs }))

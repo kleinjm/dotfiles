@@ -41,6 +41,23 @@ curl -fsSL https://raw.githubusercontent.com/kleinjm/dotfiles/main/cloud/setup.s
 
 The repo is cloned to `/home/user/web`, not `/workspace`. If the loop misses it, the repo setup is skipped silently and sessions start on the image's Ruby 3.3 and Node 22. Network access must allow `github.com` and `raw.githubusercontent.com`.
 
+## A stale checkout looks like a missing feature
+
+On 2026-12-01 a cloud session reported that `dev-context` did not exist in the
+repo and that `cloud/setup.sh` had no plugin step. Both were true of what it
+could see: its `~/.dotfiles` was `main` at `2c9660e`, eleven days old, while
+`origin/main` carried the plugin and the step. The session read that as "local
+and unpushed" and said so confidently.
+
+`setup.sh` fetches and hard-resets to `origin/main` every run, so a checkout
+that old means the script did not run that session — the environment was built
+once and the result snapshotted. **Starting a new session is not enough; the
+environment has to be rebuilt** for the clone to come down again.
+
+The setup log now prints the commit date and the names under `skills/`, so
+compare that date against `git log -1 --format=%cs origin/main` before
+believing anything a session says about what is in the repo.
+
 ## Verifying a change
 
 `setup.sh` runs from `main`, so push first. Then start a read-only session and read its answer on claude.ai (the CLI can't read cloud transcripts):

@@ -45,3 +45,8 @@ Needs `gh` on the PATH and authenticated.
 
 Pushing a change does not update an installed copy. Run `claude plugin update
 dev-context` and restart.
+
+Cloud sessions get it from `cloud/setup.sh`, which copies the folder into
+`~/.claude/skills/`. That script only runs when the environment is built, so a
+pushed change reaches a cloud session after the environment is rebuilt, not on
+the next session. `cloud/README.md` has the story of an afternoon lost to that.

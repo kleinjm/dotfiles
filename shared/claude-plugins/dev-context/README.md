@@ -6,10 +6,14 @@ Mods that surface the work in flight. One so far, the issue band.
 /plugin install dev-context --marketplace kleinjm/dotfiles
 ```
 
-Locally the mod is loaded straight off disk instead, through
-`CLAUDE_CODE_PLUGIN_DIRS` in `shared/zsh/claude.zshenv`. Cloud sessions and
-other machines need the marketplace install above, or the equivalent entry in a
-project's committed `.claude/settings.json`.
+On this machine it is loaded straight off disk instead, by a link to this
+folder from `shared/.claude/skills/`, which Claude Code loads on its own. That
+keeps edits hot-reloading. Cloud sessions and other machines need the
+marketplace install above, or the equivalent entry in a project's committed
+`.claude/settings.json`.
+
+`CLAUDE_CODE_PLUGIN_DIRS` is not used: the desktop app launches without a login
+shell, so an export from the zsh config never reaches it.
 
 ## The issue band
 
@@ -33,11 +37,11 @@ those rows fall back to Open.
 
 Needs `gh` on the PATH and authenticated.
 
-## Loading it
-
-The mod is not installed through a marketplace. Point Claude Code at this
-folder:
+## Loading it elsewhere
 
 ```sh
-export CLAUDE_CODE_PLUGIN_DIRS="$DOTFILES_DIR/shared/claude-plugins"
+/plugin install dev-context --marketplace kleinjm/dotfiles
 ```
+
+Pushing a change does not update an installed copy. Run `claude plugin update
+dev-context` and restart.

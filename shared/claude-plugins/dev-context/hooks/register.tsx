@@ -141,7 +141,8 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: 'issue' }, async ($, e) => {
-    const asked = found(e.args ?? '')
+    const typed = /^\s*#?(\d+)\s*$/.exec(e.args ?? '')
+    const asked = typed?.[1] !== undefined ? Number(typed[1]) : found(e.args ?? '')
 
     if (asked === null) {
       await update($, issue, () => null)

@@ -24,6 +24,12 @@ for skill in flaky-test push-for-review; do
   cp -R "$DEST/shared/.claude/skills/$skill" "$CLAUDE_DIR/skills/$skill"
 done
 
+# Mods, loaded the same way as on the Mac: a plugin folder under skills/.
+for plugin in dev-context; do
+  rm -rf "${CLAUDE_DIR:?}/skills/$plugin"
+  cp -R "$DEST/shared/claude-plugins/$plugin" "$CLAUDE_DIR/skills/$plugin"
+done
+
 # Subagents: plain prompts with no local tooling.
 for agent in context-fetcher date-checker file-creator git-workflow test-runner; do
   cp "$DEST/shared/.claude/agents/$agent.md" "$CLAUDE_DIR/agents/$agent.md"

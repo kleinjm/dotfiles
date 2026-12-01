@@ -5,6 +5,7 @@
 ## What it installs
 
 - Skills: `flaky-test`, `push-for-review`
+- Mods: `dev-context`, copied into `~/.claude/skills/` as a plugin folder
 - Agents: `context-fetcher`, `date-checker`, `file-creator`, `git-workflow`, `test-runner`
 - `~/.claude/CLAUDE.md`: `CLAUDE.cloud.md` + `shared/.claude/CLAUDE.md` + `shared/.claude/project-local/web.CLAUDE.local.md`
 - `settings.cloud.json` merged into `~/.claude/settings.json`

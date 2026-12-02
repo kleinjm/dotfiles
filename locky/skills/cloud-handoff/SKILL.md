@@ -29,7 +29,7 @@ The cloud session sees only the pushed branch and the `--task` text, never this 
 
 4. Record the session id in the `work-overview` card's steps, and tell James in one line with its URL.
 
-Then end the turn. Do not poll, sleep or run a Monitor: the plugin checks the session every minute and queues a message into this thread when it goes `idle` (its turn ended) or `requires_action` (it is waiting for a person on claude.ai).
+Then end the turn. Do not poll, sleep or run a Monitor: the plugin checks the session every minute and queues a message into this thread when it goes `idle` (its turn ended), `requires_action` (it is waiting for a person on claude.ai) or `failed`.
 
 ## 3. On the notice: sync
 
@@ -39,7 +39,7 @@ A notice starts with `[wtm cloud]`. Then:
 
 It runs `claude --teleport` in this worktree, which checks out the session's branch (`claude/…`) here and writes the whole cloud conversation into a new local JSONL, a new file on every sync. Read the end of that transcript (`transcriptPath`), not all of it: the last assistant messages say what was done and what is left. `jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="text") | .text' <path> | tail -60` is a good start. Also read `git log --oneline origin/main..` and the PR (`gh pr view`).
 
-For `requires_action`, the session is waiting on a permission prompt or a question only claude.ai shows: tell James with the session URL and stop.
+For `requires_action`, the session is waiting on a permission prompt or a question only claude.ai shows: tell James with the session URL and stop. For `failed`, sync to read how far it got, then tell James with the URL and stop.
 
 Sync fails on uncommitted tracked changes in the worktree. Never discard them to make it pass: commit them or ask James.
 

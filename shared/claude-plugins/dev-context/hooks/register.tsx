@@ -25,6 +25,11 @@ function found(text: string): number | null {
   return null
 }
 
+const isExpanded = atom(
+  { plugin: 'dev-context', key: 'isExpanded' } as const,
+  false,
+)
+
 const line = atom({ plugin: 'dev-context', key: 'line' } as const, null)
 
 type GhPr = {
@@ -246,29 +251,52 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const { Box, Link, Text } = $.ui.resolve(e)
+    const { Box, Button, Link, Text } = $.ui.resolve(e)
     const now = await read($, line)
-
-    if (now === null) {
-      return next(e)
-    }
-
     const at = await read($, issue)
 
-    if (at === null) {
+    if (now === null || at === null) {
       return next(e)
     }
 
     const issueHref = `https://github.com/${now.repo}/issues/${at}`
+    const open = await read($, isExpanded)
+    const many = now.prs.length > 1
 
-    return (
+    const head = (
       <Box>
         <Link href={issueHref}>#{at}</Link>
         <Text dimColor> · {now.branch} · {now.repo}</Text>
-        {now.prs.length > 0 && <Text dimColor> · PR(s): </Text>}
-        {now.prs.map((pr, at) => (
+        {now.prs.length === 1 && now.prs[0] !== undefined && (
+          <Box>
+            <Text dimColor> · PR: </Text>
+            <Link href={now.prs[0].url}>#{now.prs[0].number}</Link>
+            <Text dimColor> ({now.prs[0].status})</Text>
+          </Box>
+        )}
+        {many && (
+          <Box>
+            <Text dimColor> · </Text>
+            <Button
+              key="prs"
+              label={`${now.prs.length} PRs ${open ? '▾' : '▸'}`}
+              onPress={() => update($, isExpanded, was => !was)}
+            />
+          </Box>
+        )}
+      </Box>
+    )
+
+    if (!many || !open) {
+      return head
+    }
+
+    return (
+      <Box flexDirection="column">
+        {head}
+        {now.prs.map(pr => (
           <Box key={`pr-${pr.number}`}>
-            {at > 0 && <Text dimColor> | </Text>}
+            <Text dimColor>  </Text>
             <Link href={pr.url}>#{pr.number}</Link>
             <Text dimColor> ({pr.status})</Text>
           </Box>

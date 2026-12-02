@@ -115,11 +115,17 @@ It archives the session on claude.ai and removes it from the sidebar. When archi
 
 ## 6. Ask the orchestrator to clean up
 
-`<orchestrator>` is the thread id on the `Orchestrator:` line of the brief this thread started from. Spawned threads have no parent link, so that line is the only record of which orchestrator sent the work. When the brief has no such line, use `thr_ysw4iryrc2` and say so in the final report.
+Pick the orchestrator by title, not by id: orchestrators are replaced, and spawned threads carry no parent link. Take the unarchived threads titled `Orchestrator *`, in title order, and send to the first idle one; when all are busy, queue the message for the first:
+
+    target=$(bb thread list --json | jq -r '[.[] | select((.title // "") | startswith("Orchestrator ")) | select(.archivedAt == null)] | sort_by(.title) | (map(select(.status == "idle"))[0] // .[0]) | select(. != null) | "\(.id) \(.status)"')
+    orchestrator=${target%% *}; status=${target#* }
+    mode=$([ "$status" = idle ] && echo auto || echo queue)
+
+Then send with `--mode "$mode"`, so an idle orchestrator starts on it at once and a busy one gets it after its current turn instead of having that turn steered. When `$target` is empty, no `Orchestrator *` thread exists: send nothing and tell James.
 
 Send exactly one message:
 
-    bb thread tell <orchestrator> --message-file - <<'EOF2'
+    bb thread tell "$orchestrator" --mode "$mode" --message-file - <<'EOF2'
     Cleanup request from land-pr: <worktree-name>
     PR: <pr-url> (MERGED)
     Merge commit: <merge-sha>

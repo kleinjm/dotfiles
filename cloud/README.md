@@ -65,6 +65,11 @@ for that hook to exist; after that each session re-fetches `main` on its own and
 a pushed change needs no rebuild. Read that log first when something looks
 stale.
 
+Confirmed on 2026-12-01: a session started with no rebuild reported
+`~/.dotfiles` at `0caeeaa`, pushed minutes earlier, and
+`/tmp/dotfiles-setup.log` carried that same commit. Push, start a session, and
+the change is there.
+
 ## Verifying a change
 
 `setup.sh` runs from `main`, so push first. Then start a read-only session and read its answer on claude.ai (the CLI can't read cloud transcripts):

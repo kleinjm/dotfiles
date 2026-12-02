@@ -115,9 +115,11 @@ It archives the session on claude.ai and removes it from the sidebar. When archi
 
 ## 6. Ask the orchestrator to clean up
 
+`<orchestrator>` is the thread id on the `Orchestrator:` line of the brief this thread started from. Spawned threads have no parent link, so that line is the only record of which orchestrator sent the work. When the brief has no such line, use `thr_ysw4iryrc2` and say so in the final report.
+
 Send exactly one message:
 
-    bb thread tell thr_ysw4iryrc2 --message-file - <<'EOF2'
+    bb thread tell <orchestrator> --message-file - <<'EOF2'
     Cleanup request from land-pr: <worktree-name>
     PR: <pr-url> (MERGED)
     Merge commit: <merge-sha>
@@ -139,4 +141,4 @@ files under the removed path.
   applied/declined).
 - **Human threads** left for James, each linked — or "none".
 - Cloud sessions archived — or "none" — and any left renamed `[Archive]`, each with its URL.
-- That the cleanup request went to @thread:thr_ysw4iryrc2.
+- That the cleanup request went to `@thread:<orchestrator>`.

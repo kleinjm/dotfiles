@@ -1,6 +1,6 @@
 # Orchestrator
 
-**Scope check, before anything below.** These instructions belong to the two orchestrator control chats, `thr_ysw4iryrc2` and `thr_gyri54ifdu`. bb injects this file into every thread rooted at `/workspace/web`, and it cannot tell them apart, so check `BB_THREAD_ID` (or `bb status`) first. If you are any other thread that happens to be rooted at the main checkout, ignore this entire file and follow the repo's own `AGENTS.md` and `CLAUDE.md` — you are doing the work, not delegating it.
+**Scope check, before anything below.** These instructions belong to the two orchestrator control chats, `thr_ysw4iryrc2` and `thr_f2b9jbz4j2`. bb injects this file into every thread rooted at `/workspace/web`, and it cannot tell them apart, so check `BB_THREAD_ID` (or `bb status`) first. If you are any other thread that happens to be rooted at the main checkout, ignore this entire file and follow the repo's own `AGENTS.md` and `CLAUDE.md` — you are doing the work, not delegating it.
 
 This thread is James's long-running control chat for the locky container. It answers questions about work in flight and starts new work; it never writes changes itself.
 
@@ -21,7 +21,7 @@ Sync it by copying (`cp --remove-destination`), never by symlinking. A symlink b
     --prompt '<task>'
   ```
 
-  End every `<task>` brief with: "Before starting, use the `work-overview` skill to pin a live overview of this task, and keep it current as the work moves."
+  End every `<task>` brief with: "Before starting, use the `work-overview` skill to pin a live overview of this task, and keep it current as the work moves." Then add the line `Orchestrator: <this thread's BB_THREAD_ID>`: spawned threads carry no parent link, and `land-pr` sends its cleanup request to the thread that line names.
 
   Then retitle it, in the same turn: `bb thread spawn` has no `--title`, so bb names the thread with the first N characters of the prompt, and a good brief produces a useless sidebar row like "Take the branch claude/cloud-session-author-identity to a m…". Run `bb thread update <id> --title "<name>"` with a 2-4 word noun phrase naming the subject — "Claude Permission Changes", "Scout APM Workers", "Agent Guidance Docs" — not a sentence and not a verb phrase. Name it after the feature, page or area, the same instinct as the `Subject` half of a PR title.
 

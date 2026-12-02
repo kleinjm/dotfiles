@@ -25,9 +25,16 @@ for skill in flaky-test push-for-review; do
 done
 
 # Mods, loaded the same way as on the Mac: a plugin folder under skills/.
+# Recopying touches mtimes, which the hot reloader reports on every session, so
+# leave an identical copy alone.
 for plugin in dev-context; do
-  rm -rf "${CLAUDE_DIR:?}/skills/$plugin"
-  cp -R "$DEST/shared/claude-plugins/$plugin" "$CLAUDE_DIR/skills/$plugin"
+  src="$DEST/shared/claude-plugins/$plugin"
+  dst="$CLAUDE_DIR/skills/$plugin"
+  if diff -rq "$src" "$dst" >/dev/null 2>&1; then
+    continue
+  fi
+  rm -rf "${dst:?}"
+  cp -R "$src" "$dst"
 done
 
 # Subagents: plain prompts with no local tooling.

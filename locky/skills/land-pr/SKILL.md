@@ -23,6 +23,8 @@ push, no rewriting reviewed history, no replies on human-authored threads, no
     basename "$PWD"          # the worktree NAME; not always the branch name
     gh pr view ${ARGUMENTS:-} --json number,url,state,headRefName,baseRefName,isDraft,reviewDecision,mergeStateStatus
 
+If this thread owns cloud sessions (`bb wtm cloud list --owner "$BB_THREAD_ID" --json`), the work is on their branches: sync the newest one first (`bb wtm cloud sync <id>`, see the `cloud-handoff` skill) so the worktree is on its branch, and land each session's open PR in turn (`gh pr list -R EscrowSafe/web --head <branch>`), running steps 1-4 for each.
+
 Stop and tell James if: there is no open PR, the cwd is not a web worktree, the
 PR's base is not `main` (a stacked PR lands after its parent), or the PR is a
 draft (ask before marking it ready). If `state` is already `MERGED`, skip to
@@ -103,7 +105,15 @@ contributes nothing that is not on `main` — or `git diff HEAD <merge-sha>`
 should show only commits from `main`. If anything is uncommitted, unpushed, or
 genuinely not on `main`, stop and report; do not send the cleanup request.
 
-## 5. Ask the orchestrator to clean up
+## 5. Archive this thread's cloud sessions
+
+Skip when `bb wtm cloud list --owner "$BB_THREAD_ID" --json` is empty. Otherwise, for each session, check that every PR it opened is merged or closed (the session page in the sidebar lists them, or `gh pr list -R EscrowSafe/web --head <branch> --state all`). If one is still open, stop and report it. Then:
+
+    bb wtm cloud archive <session id>
+
+It archives the session on claude.ai and removes it from the sidebar. When archiving fails it renames the session `[Archive] <title>` instead and prints the URL: keep each such URL for the cleanup request, because this thread is archived with the worktree and its final report is easy to miss.
+
+## 6. Ask the orchestrator to clean up
 
 Send exactly one message:
 
@@ -113,6 +123,7 @@ Send exactly one message:
     Merge commit: <merge-sha>
     Thread: <$BB_THREAD_ID>
     Branch checks passed: clean status, nothing unpushed, merged into origin/main.
+    Cloud sessions: <"none", "archived N", or each session renamed [Archive] with its URL>
     EOF2
 
 `<worktree-name>` is `basename "$PWD"`, not the branch name.
@@ -127,4 +138,5 @@ files under the removed path.
 - What was fixed along the way (CI fixes, flake root causes, bot findings
   applied/declined).
 - **Human threads** left for James, each linked — or "none".
+- Cloud sessions archived — or "none" — and any left renamed `[Archive]`, each with its URL.
 - That the cleanup request went to @thread:thr_ysw4iryrc2.

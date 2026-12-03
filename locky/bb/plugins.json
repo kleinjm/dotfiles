@@ -1,6 +1,11 @@
 {
   "installed": [
     {
+      "id": "agent-graph",
+      "source": "git:https://github.com/nathancolgate/bb-plugin-agent-graph.git@semver:^0.1.0",
+      "enabled": true
+    },
+    {
       "id": "browser-automation",
       "source": "builtin:browser-automation",
       "enabled": true
@@ -37,7 +42,7 @@
     },
     {
       "id": "iris",
-      "source": "git:https://github.com/vburojevic/bb-plugin-iris.git@semver:^1.0.0",
+      "source": "git:https://github.com/vburojevic/bb-plugin-iris.git@^1.0.0",
       "enabled": true
     },
     {
@@ -49,11 +54,14 @@
   "enabled": {
     "account-pool": false,
     "agent-annotations": true,
+    "agent-graph": true,
     "ask-user-question": true,
     "automations": true,
     "bb--composer": true,
     "bb--connect-next": false,
+    "bb--git": true,
     "bb--github-pr-status": true,
+    "bb--github-star": true,
     "bb--mcp": false,
     "bb--prompt-library": true,
     "bb--provider-usage": true,
@@ -76,6 +84,7 @@
     "github": true,
     "hotspot": true,
     "inline-vis": true,
+    "iris": true,
     "keep-awake": true,
     "monaco-editor": true,
     "navigation": true,

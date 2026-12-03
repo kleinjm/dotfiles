@@ -1,13 +1,13 @@
 {
   "general": {
     "showKeyboardHints": true,
-    "showGitChanges": true,
     "steerActiveThreadOnEnter": true,
     "terminalCopyOnSelect": true,
     "confirmThreadArchive": true,
     "showDiagnosticEvents": false,
     "keepHistoryAfterContextClear": false,
     "summarizeShellCommands": true,
+    "resumeThreadsAfterRestart": false,
     "providerOrder": [],
     "defaultProviderId": null,
     "providerCompletedTurnDisplay": {},

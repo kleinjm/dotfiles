@@ -23,7 +23,7 @@ push, no rewriting reviewed history, no replies on human-authored threads, no
     basename "$PWD"          # the worktree NAME; not always the branch name
     gh pr view ${ARGUMENTS:-} --json number,url,state,headRefName,baseRefName,isDraft,reviewDecision,mergeStateStatus
 
-If this thread owns cloud sessions (`bb wtm cloud list --owner "$BB_THREAD_ID" --json`), the work is on their branches: sync the newest one first (`bb wtm cloud sync <id>`, see the `cloud-handoff` skill) so the worktree is on its branch, and land each session's open PR in turn (`gh pr list -R EscrowSafe/web --head <branch>`), running steps 1-4 for each.
+If this thread owns cloud sessions (`bb wtm cloud list --owner "$BB_THREAD_ID" --json`), the work is on their branches: sync the newest one first (`bb wtm cloud sync <id>`, see the `cloud-handoff` skill) so the worktree is on its branch, and land each session's open PR in turn (`gh pr list -R EscrowSafe/web --head <branch>`), running steps 1-4 for each. If a session's branch has no PR yet, it is still at the `cloud-handoff` QA checkpoint: stop and tell James; landing needs James to finish QA and the PR to be opened first.
 
 Stop and tell James if: there is no open PR, the cwd is not a web worktree, the
 PR's base is not `main` (a stacked PR lands after its parent), or the PR is a

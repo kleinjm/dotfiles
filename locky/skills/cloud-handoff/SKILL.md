@@ -1,6 +1,6 @@
 ---
 name: cloud-handoff
-description: Plan a task in this local worktree thread, hand the work to a Claude Code cloud session that this thread owns, settle major decisions with James first, wait for its completion notice, teleport it back to sync, send follow-ups, stop for James to QA, then open the PR. Use at the start of every new task in an EscrowSafe/web worktree thread once the plan is written and its major decisions are settled, or when James says "hand it off", "send it to cloud" or "/cloud-handoff".
+description: Plan a task in this local worktree thread, settle its major decisions with James, hand the work to a Claude Code cloud session that this thread owns, wait for its completion notice, teleport it back to sync, send follow-ups, stop for James to QA, then open the PR. Use at the start of every new task in an EscrowSafe/web worktree thread once the plan is written and its major decisions are settled, or when James says "hand it off", "send it to cloud" or "/cloud-handoff".
 argument-hint: "[extra instructions for the cloud session]"
 ---
 

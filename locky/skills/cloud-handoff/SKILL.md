@@ -25,6 +25,8 @@ The cloud session sees only the pushed branch and the `--task` text, never this 
 
 1. Commit anything the session needs (a plan file is fine) and make sure the tree has no uncommitted tracked changes.
 2. Write the brief as a complete, self-contained prompt: the goal, the plan, the files that matter, the repo rules that bite (read `AGENTS.md`'s table), how to verify (which specs to run), and the finish line: "Commit and push on your branch. Run the targeted specs and the `pre-pr-review` rounds until they converge and the specs pass, then stop: **do not open the PR**. End with a summary of what changed, the specs run and the review findings applied or declined." Add any `$ARGUMENTS`.
+
+   **Figma stays local.** The cloud session has no Figma access: the Figma connector authorizes through claude.ai OAuth, which this thread has and a cloud session does not. Before handing off, open every Figma frame the issue links (`get_screenshot`, and `get_design_context` for exact copy and states) and put what the work needs into the brief: each state's copy verbatim and a short description of how it looks. Tell the session it has no Figma access and to ask in its summary for any frame it still needs. During follow-ups and before QA, compare the synced UI against the frames here and send the differences to the session.
 3. Start it, owned by this thread (the default when run from a thread). The plugin names it `[<worktree>] <this thread's title>`; when the task has a GitHub issue, name it `[<worktree>] #<issue> <thread title>` with `--title`, so the claude.ai list shows which thread and issue each session belongs to:
 
        bb wtm cloud start --workspace "$(basename "$PWD")" [--title '[<worktree>] #<issue> <thread title>'] --task "$(cat <<'EOF'

@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Writes the orchestrator's work-status card data: one entry per open worker thread in the web project.
+set -euo pipefail
+
+OUT_DIR=${WORK_STATUS_DIR:-/workspace/web/.bb/status}
+INBOX=${DECISION_INBOX_OPEN:-/workspace/web/.bb/inbox/open.json}
+PROJECT=proj_fpsgvqkezg
+REPO=EscrowSafe/web
+mkdir -p "$OUT_DIR"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+bb thread list --json \
+  | jq --arg p "$PROJECT" '[.[] | select(.archivedAt == null and .deletedAt == null and .projectId == $p)
+      | select(((.title // "") | test("Orchestrator")) | not)
+      | select(.environmentIsWorktree == true)]' > "$tmp/threads.json"
+bb wtm cloud list --json > "$tmp/sessions.json" 2>/dev/null || echo '[]' > "$tmp/sessions.json"
+[ -s "$INBOX" ] && cp "$INBOX" "$tmp/inbox.json" || echo '[]' > "$tmp/inbox.json"
+
+branches=$(jq -r --slurpfile s "$tmp/sessions.json" \
+  '[.[].environmentBranchName] + [$s[0][] | .branch] | map(select(. != null and . != "")) | unique[]' "$tmp/threads.json")
+echo '[]' > "$tmp/prs.json"
+for b in $branches; do
+  gh pr list -R "$REPO" --head "$b" --state all --limit 5 \
+    --json number,title,url,state,isDraft,headRefName,baseRefName,reviewDecision,mergeStateStatus,labels,statusCheckRollup,updatedAt 2>/dev/null \
+    | jq '[.[] | {
+        number, title, url, state, isDraft, head: .headRefName, base: .baseRefName, reviewDecision, mergeStateStatus,
+        preview: ([.labels[].name] | index("preview") != null),
+        checks: (.statusCheckRollup // [] | map(.conclusion // .state // .status) as $c | {
+          total: ($c | length),
+          failed: ($c | map(select(. == "FAILURE" or . == "ERROR" or . == "TIMED_OUT" or . == "CANCELLED")) | length),
+          pending: ($c | map(select(. == "IN_PROGRESS" or . == "QUEUED" or . == "PENDING" or . == "EXPECTED" or . == "WAITING")) | length)
+        }) }]' > "$tmp/pr1.json"
+  jq -s 'add' "$tmp/prs.json" "$tmp/pr1.json" > "$tmp/prs2.json" && mv "$tmp/prs2.json" "$tmp/prs.json"
+done
+
+jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slurpfile p "$tmp/prs.json" \
+  --slurpfile i "$tmp/inbox.json" --arg at "$(TZ=America/Denver date '+%-I:%M %p %Z')" '
+  ($p[0] | unique_by(.number)) as $allprs
+  | [$t[0][] | . as $th
+    | ([$s[0][] | select(.ownerThreadId == $th.id)]) as $sess
+    | ([$th.environmentBranchName] + [$sess[].branch] | map(select(. != null))) as $br
+    | ([$allprs[] | select(.head as $h | $br | index($h))]) as $prs
+    | ([$i[0][] | select(.thread == $th.id)]) as $asks
+    | ($prs | map(select(.state == "OPEN"))) as $open
+    | ($prs | length > 0 and ($prs | all(.state == "MERGED" or .state == "CLOSED")) and ($prs | any(.state == "MERGED"))) as $merged
+    | ($open | any(.checks.failed > 0)) as $red
+    | ($open | any(.checks.pending > 0)) as $ci_running
+    | ($open | length > 0 and all(.checks.failed == 0 and .checks.pending == 0)) as $green
+    | ($open | any(.reviewDecision == "APPROVED")) as $approved
+    | ($open | any(.preview)) as $preview
+    | ($sess | any(.remoteStatus == "running")) as $cloud_running
+    | ([
+        ($asks[] | "Waiting on James: " + .question),
+        (if $th.hasPendingInteraction then "Thread is waiting for an answer" else empty end),
+        ($sess[] | select(.remoteStatus == "requires_action" or .remoteStatus == "failed") | "Cloud session " + .remoteStatus + ": " + .title),
+        ($open[] | select(.checks.failed > 0) | "CI failing on #\(.number)"),
+        ($open[] | select(.reviewDecision == "CHANGES_REQUESTED") | "Changes requested on #\(.number)"),
+        ($open[] | select(.base != "main") | "Stacked on " + .base + ": lands after it")
+      ]) as $blockers
+    | (if $merged then 6
+       elif ($open | length) > 0 then (if $green and $approved then 5 elif $green then 4 else 3 end)
+       elif ($sess | length) > 0 then 1 else 0 end) as $stage
+    | {
+        id: $th.id, title: ($th.title // $th.titleFallback), status: $th.status,
+        branch: $th.environmentBranchName, worktree: ($th.environmentPath // "" | split("/") | last),
+        stage: (["Planning", "Cloud work", "PR opened", "CI and bot review", "QA", "Landing", "Merged: cleanup"][$stage]),
+        state: (if ($blockers | length) > 0 then "blocked" elif $merged then "done" else "active" end),
+        blockers: $blockers,
+        sessions: [$sess[] | {id, title, status: .remoteStatus, url, branch}],
+        prs: $prs,
+        steps: [
+          {title: "Plan", detail: "Local thread writes the plan and settles decisions"},
+          {title: "Cloud work", detail: (if $cloud_running then "Session running" else "Cloud session implements and runs pre-pr-review" end)},
+          {title: "PR open", detail: ($prs | map("#\(.number)") | join(", "))},
+          {title: "CI and bot review", detail: (if $red then "CI failing" elif $ci_running then "CI running" elif $green then "CI green" else "" end)},
+          {title: "Review app and QA", detail: (if $preview then "preview label on" else "" end)},
+          {title: "Land via Trunk", detail: (if $approved then "Approved" else "" end)},
+          {title: "Cleanup", detail: ""}
+        ] | to_entries | map(.value + {status: (
+              if .key < ([$stage, 6] | min) or ($merged and .key < 6) then "done"
+              elif .key == ([$stage, 6] | min) then (if ($blockers | length) > 0 then "blocked" else "current" end)
+              else "upcoming" end)}),
+        depends_on: [$open[] | select(.base != "main") | .base]
+      }
+  ] | {updated_at: $at, tasks: .}' > "$OUT_DIR/work.json.tmp"
+mv "$OUT_DIR/work.json.tmp" "$OUT_DIR/work.json"

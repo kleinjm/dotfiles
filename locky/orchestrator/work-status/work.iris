@@ -1,0 +1,29 @@
+<state sel="" />
+<let data={load("/workspace/web/.bb/status/work.json", {fallback: {updated_at: "never", tasks: []}})} />
+<let task={data.tasks.find((t) => t.id == sel)} />
+<Card title={task ? task.title : "Work in progress"} subtitle={task ? task.stage + " · " + task.branch : plural(data.tasks.length, "task") + " · updated " + data.updated_at} icon="LayoutList" state="live">
+  {task ? (
+    <Stack>
+      <Row>
+        <Button variant="secondary" icon="ArrowLeft" onClick={() => sel = ""}>All tasks</Button>
+        <Button variant="secondary" icon="MessageSquare" onClick={() => insert("@thread:" + task.id + " ")}>Mention thread</Button>
+      </Row>
+      {task.blockers.length > 0 ? <Callout tone="warn" title="Blocked">{task.blockers.map((b) => "- " + b).join("\n")}</Callout> : null}
+      <Steps items={task.steps.map((s) => ({title: s.title, detail: s.detail, status: s.status == "upcoming" ? undefined : s.status}))} />
+      <Table rows={task.prs.map((p) => ({PR: "[#" + p.number + "](" + p.url + ")", Title: p.title, State: p.isDraft ? "DRAFT" : p.state, Base: p.base, CI: p.checks.failed > 0 ? p.checks.failed + " failing" : (p.checks.pending > 0 ? p.checks.pending + " running" : "green"), Review: p.reviewDecision || "none", Preview: p.preview ? "yes" : "no"}))} />
+      <List>
+        <Item title={"Local thread: " + task.title} detail={task.status + " · " + task.worktree} icon="Laptop" onClick={() => insert("@thread:" + task.id + " ")} />
+        {task.sessions.map((s) => <Item title={s.title} detail={s.status + " · " + s.branch} icon="Cloud" onClick={() => openUrl(s.url)} />)}
+      </List>
+      {task.depends_on.length > 0 ? <Graph nodes={[{id: task.branch, label: task.title}].concat(task.depends_on.map((d) => ({id: d, label: d})))} edges={task.depends_on.map((d) => [d, task.branch])} direction="LR" /> : null}
+    </Stack>
+  ) : (
+    data.tasks.length == 0 ? <Empty icon="Check" title="Nothing in progress" /> : (
+      <List divided>
+        {sortBy(data.tasks, "state").map((t) => (
+          <Item title={t.title} detail={t.stage + (t.blockers.length > 0 ? " · " + t.blockers[0] : "")} icon={t.state == "blocked" ? "CircleAlert" : (t.state == "done" ? "CircleCheck" : "CircleDot")} tone={t.state == "blocked" ? "warn" : (t.state == "done" ? "good" : "info")} value={t.prs.map((p) => "#" + p.number).join(" ")} onClick={() => sel = t.id} />
+        ))}
+      </List>
+    )
+  )}
+</Card>

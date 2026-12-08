@@ -8,6 +8,8 @@ argument-hint: "[extra instructions for the cloud session]"
 
 James plans locally and works in the cloud. This thread is the single record of the task: it plans, owns the cloud session, syncs the session's work back into its worktree, opens the PR, verifies it on a review app, and lands it with `land-pr`, without James when its Risk tags allow (step 5). Run it from a worker thread rooted in `/workspace/web-worktrees/<name>`, never from `/workspace/web` (teleport checks out a branch, and the plugin refuses the main checkout).
 
+**Every question goes to the decision inbox.** Each time this thread ends a turn on a question for James, at any step, first run `~/.bb/skills/decision-inbox/inbox ask` for each numbered question (the `decision-inbox` skill), then ask it here as well. James answers from the inbox card in the orchestrator, so a question asked only here goes unseen.
+
 The plumbing is the wtm plugin's (`bb wtm cloud …`, see the `wtm-cloud` skill). This skill is the order James wants it used in.
 
 ## 1. Plan
@@ -18,8 +20,6 @@ Read the brief, the issue and the code, and write the plan into the `work-overvi
 - **Minor calls** (naming, file layout, which spec covers what) are yours: make them and write them into the brief.
 
 **Best-of-N check.** Once the plan is written, decide whether this task is worth two or three independent attempts instead of one. Recommend it when two or more hold: the approach is open (several reasonable designs, no existing pattern to copy), the change is visual or UX and judged by look and feel, the likely diff spans many files or layers, or a first attempt at this area has already failed. Recommend one attempt for bug fixes with a known cause, copy or config changes, and work that follows an existing pattern. Put the recommendation, with the reasons that decided it, to James as a major decision: "Best-of-N: run N sessions, or one?". He answers it like any other.
-
-Whenever this skill stops for James's answer, also add each question to the decision inbox (the `decision-inbox` skill).
 
 A plan with no open major decisions goes straight to the handoff: do not wait for James to approve it.
 

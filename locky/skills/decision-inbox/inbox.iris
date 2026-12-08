@@ -7,7 +7,7 @@
       <Text muted size="sm">{"Asked " + fmt(d.asked_at, "date") + " · @thread:" + d.thread + (d.recommend ? " · recommended: " + d.recommend : "")}</Text>
       <Row wrap>
         {d.options.map((o) => (
-          <Button variant={o == d.recommend ? "primary" : "secondary"} onClick={() => send("inbox answer " + d.id + " " + JSON.stringify(o))}>{o}</Button>
+          <Button variant={o == d.recommend ? "primary" : "secondary"} onClick={() => send("inbox answer " + d.id + " " + "\"" + o + "\"")}>{o}</Button>
         ))}
         <Button variant="secondary" onClick={() => insert("inbox answer " + d.id + " ")}>Other…</Button>
       </Row>

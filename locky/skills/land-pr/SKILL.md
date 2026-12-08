@@ -35,24 +35,28 @@ otherwise ask.
 
 ## 2. Converge: CI and bot reviews
 
-Poll in the foreground of this thread. No background agents, no background
-commands, no Monitor — James's `CLAUDE.local.md` forbids them for CI.
+Wait with background commands, never a foreground polling loop: each poll
+lands in the chat history. A Bash call with `run_in_background` re-invokes this
+thread when it exits, so start the wait and end the turn. No background agents.
 
 Loop until CI is green on the head commit **and** no unresolved bot thread is
 left:
 
-- **CI.** `gh pr checks <n> --watch --interval 60` (foreground, with a long
-  Bash timeout), or `gh run list --branch <branch>` per
-  `.agents/skills/create-pr/references/ci-watch.md`. On a failure, read the log
+- **CI.** `gh pr checks <n> --watch --fail-fast --interval 60` with
+  `run_in_background`, then end the turn and act on its exit when re-invoked.
+  `.agents/skills/create-pr/references/ci-watch.md` covers reading the runs
+  (`gh run list --branch <branch>`). On a failure, read the log
   (`gh run view <id> --log-failed`), reproduce with targeted specs, fix, run
   those specs, commit, push.
 - **Flakes.** Never re-run a job to get it green, even for a pre-existing,
   unrelated flake. Diagnose and fix the root cause (the `flaky-test` skill),
   scoped to the spec.
 - **Bot reviews.** CodeRabbit and Copilot are not Actions runs (Copilot's
-  request is; its review lands separately), so poll
-  `gh api repos/EscrowSafe/web/pulls/<n>/reviews` and unresolved review threads
-  too, for at least 10 minutes after CI goes green or until a review posts.
+  request is; its review lands separately). After CI goes green, wait in the
+  background for a review: a loop over
+  `gh api repos/EscrowSafe/web/pulls/<n>/reviews` that exits when a new bot
+  review posts or after 10 minutes, with `run_in_background`. Then check the
+  unresolved review threads.
   When bot threads land, run `cr-feedback-review <n> auto`. It applies,
   declines, replies and resolves bot threads, and keeps the two-round cap and
   the `@coderabbitai review` re-request rules.
@@ -86,8 +90,10 @@ Queue it by posting the Trunk command as a PR comment, as James:
 
     gh pr comment <n> --body '/trunk merge'
 
-Then poll in the foreground (~60s interval) until
-`gh pr view <n> --json state,mergeCommit` shows `MERGED`. If Trunk kicks the PR
+Then wait in the background, with `run_in_background`, on a loop that checks
+`gh pr view <n> --json state` every 60s and exits once it is `MERGED` or
+`CLOSED`, or after 45 minutes. On a timeout, read the PR's latest Trunk comment
+to see whether it is still queued or was kicked out. If Trunk kicks the PR
 out of the queue (a failed queue run, a conflict), treat it like a CI failure:
 diagnose, fix, push, return to step 2, and re-queue.
 

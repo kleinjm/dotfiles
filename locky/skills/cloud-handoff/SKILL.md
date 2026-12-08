@@ -17,6 +17,8 @@ Read the brief, the issue and the code, and write the plan into the `work-overvi
 - **Major decisions** — scope, behavior, user-facing copy, the approach — are James's. If any are open, ask him (a numbered list, one decision per number), end the turn, and **do not start the cloud session until he has answered every one**. Work the session does before a decision is settled may have to be redone. Write his answers into the plan and the brief.
 - **Minor calls** (naming, file layout, which spec covers what) are yours: make them and write them into the brief.
 
+**Best-of-N check.** Once the plan is written, decide whether this task is worth two or three independent attempts instead of one. Recommend it when two or more hold: the approach is open (several reasonable designs, no existing pattern to copy), the change is visual or UX and judged by look and feel, the likely diff spans many files or layers, or a first attempt at this area has already failed. Recommend one attempt for bug fixes with a known cause, copy or config changes, and work that follows an existing pattern. Put the recommendation, with the reasons that decided it, to James as a major decision: "Best-of-N: run N sessions, or one?". He answers it like any other.
+
 A plan with no open major decisions goes straight to the handoff: do not wait for James to approve it.
 
 ## 2. Hand off
@@ -35,6 +37,8 @@ The cloud session sees only the pushed branch and the `--task` text, never this 
        )"
 
 4. Record the session id in the `work-overview` card's steps, and tell James in one line with its URL.
+
+For best-of-N, start N sessions from the same brief, titled `[<worktree>] <thread title> (attempt k/N)`, and record each. Wait until all N have sent their completion notice. Sync each one in turn and compare them on the plan's acceptance points, the diff size, and the review findings each one reports. Show James the comparison with a recommendation, and continue with the attempt he picks. Archive the other sessions (`bb wtm cloud archive <id>`), and from there treat the chosen session as the only one.
 
 Then end the turn. Do not poll, sleep or run a Monitor: the plugin checks the session every minute and queues a message into this thread when it goes `idle` (its turn ended), `requires_action` (it is waiting for a person on claude.ai) or `failed`.
 

@@ -21,7 +21,7 @@ its test commands.
 - Never run the full suite locally; CI does that. Run targeted specs for the files in play.
 - Run those targeted specs before pushing, so CI cycles are not spent on a known failure.
 - Never skip or re-run a flaky test to get it green. Diagnose the root cause and fix it, even when the flake is pre-existing and unrelated to the current work.
-- Poll CI in the main thread. No background agents or background commands for it.
+- Wait on CI with a background command (`gh pr checks <n> --watch` with `run_in_background`), which re-invokes the thread when it exits. Never poll CI in a foreground loop: it fills the chat history. No background agents for it.
 
 ## Code
 

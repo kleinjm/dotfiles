@@ -25,7 +25,7 @@ An answer from the inbox arrives as a `bb thread tell` from the orchestrator: `I
 
 ## In an orchestrator thread: answering
 
-The card is `inbox.iris` beside this file, pinned with `iris_pin` once per orchestrator thread; it re-reads `open.json` every 2 s. Its buttons send a message `inbox answer <id> "<option>"`, or James types `inbox answer <id> <free text>`. For each one:
+The card is `inbox.iris` beside this file, copied on boot to `/workspace/web/.bb/cards/inbox.iris` and pinned from there with `iris_pin` by `file`, once per orchestrator thread; it re-reads `open.json` every 2 s. Its buttons send a message `inbox answer <id> "<option>"`, or James types `inbox answer <id> <free text>`. For each one:
 
     thread=$(~/.bb/skills/decision-inbox/inbox answer <id> '<answer>')
     bb thread tell "$thread" --mode auto 'Inbox answer <id>: <answer>'

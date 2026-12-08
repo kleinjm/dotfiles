@@ -7,7 +7,7 @@
       <Text muted size="sm">{"Asked " + fmt(d.asked_at, "date") + " · @thread:" + d.thread}</Text>
       <List divided>
         {d.options.map((o) => (
-          <Item title={o} detail={o == d.recommend ? "Recommended" : undefined} icon={o == d.recommend ? "Star" : "Circle"} tone={o == d.recommend ? "good" : undefined} onClick={() => send("inbox answer " + d.id + " " + JSON.stringify(o))} />
+          <Item title={o} detail={o == d.recommend ? "Recommended" : undefined} icon={o == d.recommend ? "Star" : "Circle"} tone={o == d.recommend ? "good" : undefined} onClick={() => send(`inbox answer ${d.id} "${o}"`)} />
         ))}
         <Item title="Other…" detail="Type your own answer" icon="Pencil" onClick={() => insert("inbox answer " + d.id + " ")} />
       </List>

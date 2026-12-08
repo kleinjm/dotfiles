@@ -4,13 +4,13 @@
   {items.map((d) => (
     <Details title={d.task} open={true}>
       <Text>{d.question}</Text>
-      <Text muted size="sm">{"Asked " + fmt(d.asked_at, "date") + " · @thread:" + d.thread + (d.recommend ? " · recommended: " + d.recommend : "")}</Text>
-      <Row wrap>
+      <Text muted size="sm">{"Asked " + fmt(d.asked_at, "date") + " · @thread:" + d.thread}</Text>
+      <List divided>
         {d.options.map((o) => (
-          <Button variant={o == d.recommend ? "primary" : "secondary"} onClick={() => send("inbox answer " + d.id + " " + "\"" + o + "\"")}>{o}</Button>
+          <Item title={o} detail={o == d.recommend ? "Recommended" : undefined} icon={o == d.recommend ? "Star" : "Circle"} tone={o == d.recommend ? "good" : undefined} onClick={() => send("inbox answer " + d.id + " " + JSON.stringify(o))} />
         ))}
-        <Button variant="secondary" onClick={() => insert("inbox answer " + d.id + " ")}>Other…</Button>
-      </Row>
+        <Item title="Other…" detail="Type your own answer" icon="Pencil" onClick={() => insert("inbox answer " + d.id + " ")} />
+      </List>
     </Details>
   ))}
 </Card>

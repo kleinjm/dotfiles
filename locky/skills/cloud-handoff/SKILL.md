@@ -1,12 +1,12 @@
 ---
 name: cloud-handoff
-description: Plan a task in this local worktree thread, settle its major decisions with James, hand the work to a Claude Code cloud session that this thread owns, wait for its completion notice, teleport it back to sync, send follow-ups, stop for James to QA, then open the PR. Use at the start of every new task in an EscrowSafe/web worktree thread once the plan is written and its major decisions are settled, or when James says "hand it off", "send it to cloud" or "/cloud-handoff".
+description: Plan a task in this local worktree thread, settle its major decisions with James, hand the work to a Claude Code cloud session that this thread owns, wait for its completion notice, teleport it back to sync, send follow-ups, open the PR, verify it on a review app, then land it or stop for James to QA. Use at the start of every new task in an EscrowSafe/web worktree thread once the plan is written and its major decisions are settled, or when James says "hand it off", "send it to cloud" or "/cloud-handoff".
 argument-hint: "[extra instructions for the cloud session]"
 ---
 
 # Cloud handoff
 
-James plans locally and works in the cloud. This thread is the single record of the task: it plans, owns the cloud session, syncs the session's work back into its worktree, stops for James to QA the work before the PR opens, and lands the PR with `land-pr`. Run it from a worker thread rooted in `/workspace/web-worktrees/<name>`, never from `/workspace/web` (teleport checks out a branch, and the plugin refuses the main checkout).
+James plans locally and works in the cloud. This thread is the single record of the task: it plans, owns the cloud session, syncs the session's work back into its worktree, opens the PR, verifies it on a review app, and lands it with `land-pr`, without James when its Risk tags allow (step 5). Run it from a worker thread rooted in `/workspace/web-worktrees/<name>`, never from `/workspace/web` (teleport checks out a branch, and the plugin refuses the main checkout).
 
 The plumbing is the wtm plugin's (`bb wtm cloud …`, see the `wtm-cloud` skill). This skill is the order James wants it used in.
 
@@ -19,6 +19,8 @@ Read the brief, the issue and the code, and write the plan into the `work-overvi
 
 **Best-of-N check.** Once the plan is written, decide whether this task is worth two or three independent attempts instead of one. Recommend it when two or more hold: the approach is open (several reasonable designs, no existing pattern to copy), the change is visual or UX and judged by look and feel, the likely diff spans many files or layers, or a first attempt at this area has already failed. Recommend one attempt for bug fixes with a known cause, copy or config changes, and work that follows an existing pattern. Put the recommendation, with the reasons that decided it, to James as a major decision: "Best-of-N: run N sessions, or one?". He answers it like any other.
 
+Whenever this skill stops for James's answer, also add each question to the decision inbox (the `decision-inbox` skill).
+
 A plan with no open major decisions goes straight to the handoff: do not wait for James to approve it.
 
 ## 2. Hand off
@@ -28,7 +30,7 @@ The cloud session sees only the pushed branch and the `--task` text, never this 
 1. Commit anything the session needs (a plan file is fine) and make sure the tree has no uncommitted tracked changes.
 2. Write the brief as a complete, self-contained prompt: the goal, the plan, the files that matter, the repo rules that bite (read `AGENTS.md`'s table), how to verify (which specs to run), and the finish line: "Commit and push on your branch. Run the targeted specs and the `pre-pr-review` rounds until they converge and the specs pass, then stop: **do not open the PR**. End with a summary of what changed, the specs run and the review findings applied or declined." Add any `$ARGUMENTS`.
 
-   **Figma stays local.** The cloud session has no Figma access: the Figma connector authorizes through claude.ai OAuth, which this thread has and a cloud session does not. Before handing off, open every Figma frame the issue links (`get_screenshot`, and `get_design_context` for exact copy and states) and put what the work needs into the brief: each state's copy verbatim and a short description of how it looks. Tell the session it has no Figma access and to ask in its summary for any frame it still needs. During follow-ups and before QA, compare the synced UI against the frames here and send the differences to the session.
+   **Figma stays local.** The cloud session has no Figma access: the Figma connector authorizes through claude.ai OAuth, which this thread has and a cloud session does not. Before handing off, open every Figma frame the issue links (`get_screenshot`, and `get_design_context` for exact copy and states) and put what the work needs into the brief: each state's copy verbatim and a short description of how it looks. Tell the session it has no Figma access and to ask in its summary for any frame it still needs. During follow-ups and before the PR opens, compare the synced UI against the frames here and send the differences to the session.
 3. Start it, owned by this thread (the default when run from a thread). The plugin names it `[<worktree>] <this thread's title>`; when the task has a GitHub issue, name it `[<worktree>] #<issue> <thread title>` with `--title`, so the claude.ai list shows which thread and issue each session belongs to:
 
        bb wtm cloud start --workspace "$(basename "$PWD")" [--title '[<worktree>] #<issue> <thread title>'] --task "$(cat <<'EOF'
@@ -62,20 +64,28 @@ Review the work as a reviewer would: run the targeted specs locally, check it ag
 
 End the turn again and wait for the next notice, then sync again (step 3). Keep follow-ups in the cloud session rather than editing locally, so the session's branch stays the one source; if James asks for a local edit, commit and push it on the session's branch and tell the session to pull before its next change.
 
-## 5. QA checkpoint
+## 5. PR, review app and QA
 
-When the session reports the work done — `pre-pr-review` converged, targeted specs passing, no PR opened — and it matches the plan, stop for QA. The synced worktree is the QA target: it is on the session's branch with all its commits. Tell James it is ready to QA, with the worktree path, the branch, what changed since the plan, what to click through, and anything left for him. End the turn and wait.
+When the session reports the work done (`pre-pr-review` converged, targeted specs passing, no PR opened) and it matches the plan, open the PR. There is no local QA step: James QAs on a review app, or reads the code when the change has nothing to click. Local QA through the `qa-steps` skill happens only when James asks for it.
 
-The QA target is the one part of this step that will change: a review app may replace the local checkout later. Everything else here stays the same.
+1. **Open the PR.** Run the `create-pr` skill from this thread, on the session's branch, and **skip its review rounds**: the cloud session already ran them on exactly this code. Add a `## QA steps` section to the body, after **For reviewers**: numbered steps, each with an **Expect:** naming a specific state, written to the rules in `qa-steps` step 6 (window, account, action, expected state; every state the change touches). Write them for the review app: its staging seed data or the branch's preview scenario, and sign-in through **Admin → Emails** (`docs/operations/review-apps.md`). Leave the section out when nothing in the change can be clicked.
 
-Then, on James's answer:
+2. **Decide whether it needs a review app.** It does when the change has a page, flow or email a person would click through, or behavior that only shows on a deploy. It does not for backend-only, spec, docs or tooling changes. When it needs data the staging seed lacks, have the session add `db/seeds/previews/<branch>.rb` from the existing scenarios before the PR opens.
 
-- **Open the PR, no changes.** Run the `create-pr` skill from this thread, on the session's branch, and **skip its review rounds**: the cloud session already ran them on exactly this code. Report the PR link.
-- **Changes needed.** Make them here, commit and push on the session's branch, then hand back to the same session:
+3. **Build and verify it.** `gh pr edit <n> --add-label preview`, then wait in the background (`run_in_background`) on that PR's `review-app.yml` run with `gh run watch <run id> --exit-status`. Read the app's URL from the run log. Walk the `## QA steps` on the app with the `playwright-cli` skill. On a failure, send it to the session as a follow-up (step 4) and verify again after the next push, which redeploys the app.
 
-      claude -p "<what changed in QA and why>. Pull the branch, run the targeted specs and the pre-pr-review rounds until they converge, then open a PR ready for review following the create-pr skill." --cloud <session id> --output-format json
+4. **Tell James.** `bb push-notifications send --title "Ready to QA: <PR title>" --body "<app URL>" --thread "$BB_THREAD_ID"`, and the same in this thread with the PR link, the app URL and a one-line summary. Leave the app running: the sweep deletes it three hours after it was created. When James wants to QA after that, remove and re-add the `preview` label and send the new URL once the rebuild finishes.
 
-  End the turn, sync on the notice (step 3), and report the PR link. If James asks for another QA round instead, tell the session to stop before the PR again and repeat this step.
+5. **Auto-land or wait.** Read the PR's `Risk:` line. It lands without James when its level is not `high` and every tag is on this list:
+
+   - `docs-only`, `test-only`, `tooling`, `flag`, `csp`
+   - `copy`, only when every new or changed string was approved by James in the plan or in this thread
+   - `migration`, only when it can be rolled back: a `change` method Rails can reverse or a working `down`, and no data dropped or rewritten
+
+   Then run `land-pr` at once and tell James in one line, with the PR link and the tags that allowed it. Otherwise ask James for the QA verdict (here and in the decision inbox) and end the turn. On his answer:
+
+   - **Land it.** Run `land-pr`.
+   - **Changes needed.** Make them here, or send them to the session as a follow-up, push on the session's branch, verify on the review app again (step 3), and ask again.
 
 ## 6. Land
 

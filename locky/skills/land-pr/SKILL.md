@@ -11,7 +11,7 @@ the PR merged and one cleanup request sent to the orchestrator. Never cleans up
 the worktree itself: the orchestrator archives this thread first, then runs
 `wtm cleanup`.
 
-**Running this skill is James's approval to merge this PR.** It overrides the
+**Running this skill is James's approval to merge this PR**, whether he ran it or `cloud-handoff` step 5 ran it because the PR's Risk tags allow landing without him. It overrides the
 "never merge unless asked" rule in his instructions for this one PR, and also
 authorizes the `/trunk merge` PR comment. Every other rule stands: no force
 push, no rewriting reviewed history, no replies on human-authored threads, no
@@ -23,7 +23,7 @@ push, no rewriting reviewed history, no replies on human-authored threads, no
     basename "$PWD"          # the worktree NAME; not always the branch name
     gh pr view ${ARGUMENTS:-} --json number,url,state,headRefName,baseRefName,isDraft,reviewDecision,mergeStateStatus
 
-If this thread owns cloud sessions (`bb wtm cloud list --owner "$BB_THREAD_ID" --json`), the work is on their branches: sync the newest one first (`bb wtm cloud sync <id>`, see the `cloud-handoff` skill) so the worktree is on its branch, and land each session's open PR in turn (`gh pr list -R EscrowSafe/web --head <branch>`), running steps 1-4 for each. If a session's branch has no PR yet, it is still at the `cloud-handoff` QA checkpoint: stop and tell James; landing needs James to finish QA and the PR to be opened first.
+If this thread owns cloud sessions (`bb wtm cloud list --owner "$BB_THREAD_ID" --json`), the work is on their branches: sync the newest one first (`bb wtm cloud sync <id>`, see the `cloud-handoff` skill) so the worktree is on its branch, and land each session's open PR in turn (`gh pr list -R EscrowSafe/web --head <branch>`), running steps 1-4 for each. If a session's branch has no PR yet, `cloud-handoff` has not reached its PR step: stop and tell James.
 
 Stop and tell James if: there is no open PR, the cwd is not a web worktree, the
 PR's base is not `main` (a stacked PR lands after its parent), or the PR is a
@@ -68,6 +68,8 @@ left:
   report. An unresolved human thread or a human `CHANGES_REQUESTED` review
   blocks the merge: stop and report.
 
+Every time this skill stops for James, also add the question to the decision inbox (the `decision-inbox` skill).
+
 Stop and hand back to James, without merging, when: CodeRabbit still withholds
 approval after its round cap (he decides whether to post `@coderabbitai
 approve`), a CI failure needs a product or scope decision, or the fix would
@@ -90,10 +92,21 @@ Queue it by posting the Trunk command as a PR comment, as James:
 
     gh pr comment <n> --body '/trunk merge'
 
-Then wait in the background, with `run_in_background`, on a loop that checks
-`gh pr view <n> --json state` every 60s and exits once it is `MERGED` or
-`CLOSED`, or after 45 minutes. On a timeout, read the PR's latest Trunk comment
-to see whether it is still queued or was kicked out. If Trunk kicks the PR
+Then wait in the background, with `run_in_background`, on a loop that asks
+Trunk for the PR's queue state every 60s and exits when `state` is `merged`,
+when it changes to a state it has not shown before in this wait, or after
+45 minutes:
+
+    set -a; . /workspace/.secrets/trunk.env; set +a   # never print the token
+    curl -s https://api.trunk.io/v1/getSubmittedPullRequest \
+      -H "x-api-token: $TRUNK_API_TOKEN" -H 'content-type: application/json' \
+      -d '{"repo":{"host":"github.com","owner":"EscrowSafe","name":"web"},"pr":{"number":<n>},"targetBranch":"main"}' \
+      | jq '{state, stateChangedAt, readiness}'
+
+`merged` goes on to step 4. Any other new state, with `readiness` (for
+example `gitHubMergeability`), says where the PR stands or why it left the
+queue; confirm the merge with
+`gh pr view <n> --json state,mergeCommit` before step 4. If Trunk kicks the PR
 out of the queue (a failed queue run, a conflict), treat it like a CI failure:
 diagnose, fix, push, return to step 2, and re-queue.
 

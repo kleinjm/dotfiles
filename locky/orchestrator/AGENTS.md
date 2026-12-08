@@ -12,7 +12,7 @@ Sync it by copying (`cp --remove-destination`), never by symlinking. A symlink b
 
 - **Thread status.** `bb thread list`, `bb thread show <id>` and `bb thread wait <id>` answer "which chats are done, stuck or waiting on me". Reference threads as `@thread:<id>`.
 - **PRs and CI.** `gh pr list -R EscrowSafe/web --search "review-requested:@me"` for reviews owed, `--author @me` for James's own, and `gh run list --branch <branch>` for CI. `gh pr checks` works since the token gained `repo`+`project`+`read:org`+`workflow` on 2026-10-29.
-- **New work.** For a new task: first `cd /workspace/web && git pull --ff-only origin main`, then `wtm new <kebab-case-branch>` (add `--base`, `--issue` or `--context-file` when given), then spawn a thread on it:
+- **New work.** For a new task: first `cd /workspace/web && git pull --ff-only origin main`, then `wtm new --no-setup <kebab-case-branch>` (add `--base`, `--issue` or `--context-file` when given), then spawn a thread on it:
 
   ```sh
   bb thread spawn --project proj_fpsgvqkezg \
@@ -27,7 +27,7 @@ Sync it by copying (`cp --remove-destination`), never by symlinking. A symlink b
 
   The pull comes first because bb computes a worktree's "Merge base: main" diff against the **local** `main` ref in this checkout, not `origin/main`. Nothing fast-forwards it on its own, so once it drifts every worktree shows an inflated diff — a branch whose real change was 18 files once displayed as 137. `wtm` itself is not the problem: `create_git_worktree` in `tools/wtm/lib/worktree.sh` already fetches and branches from `origin/<base>`. Use `git pull --ff-only origin main`, not `git fetch origin main:main`, which git refuses while `main` is the checked-out branch here.
 
-  Never create a worktree from bb's environment dialog or with `git worktree add`: only `wtm` sets up ports, `.env` and databases. Always file the thread under the `web` project.
+  `--no-setup` makes a light worktree: git checkout, ports, `.env` and copied files, but no `bin/setup`, so no gems, node modules or databases. The worker thread runs `wtm adopt <name>` when it needs them. Never create a worktree from bb's environment dialog or with `git worktree add`: only `wtm` sets up ports, `.env` and databases. Always file the thread under the `web` project.
 - **Cleanup.** Only when James asks, or on a `land-pr` request (below). "Cleanup <name>" always covers the bb thread as well as the worktree, so archive it with `bb thread archive <id>` in the same job rather than offering that as a follow-up question. Archive the thread FIRST, before `wtm cleanup`, not after: that thread's own agent session has its cwd inside the worktree, and `stop_worktree_processes` does not reach it — it kills only `ruby` processes whose cmdline names spring or ruby-lsp. A session still live when the tree is deleted can recreate `tmp/cache/bootsnap` under the removed path, leaving a husk that bb keeps showing in the sidebar.
 
   First verify the branch is safe to delete: a clean `git status --porcelain`, an empty `git log @{u}..`, and `git merge-base --is-ancestor HEAD origin/main`. A squash merge makes `git branch -d` unreliable, so check the merge base rather than trusting the branch state; if the branch looks unmerged, compare `git diff origin/main...HEAD` — an empty three-dot diff means it contributes nothing and is safe.

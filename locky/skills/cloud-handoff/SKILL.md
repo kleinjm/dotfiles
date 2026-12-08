@@ -10,6 +10,8 @@ James plans locally and works in the cloud. This thread is the single record of 
 
 **Every question goes to the decision inbox.** Each time this thread ends a turn on a question for James, at any step, first run `~/.bb/skills/decision-inbox/inbox ask` for each numbered question (the `decision-inbox` skill), then ask it here as well. James answers from the inbox card in the orchestrator, so a question asked only here goes unseen.
 
+**The worktree is light.** It is created with `wtm new --no-setup`: git and ports only, with no gems, node modules or databases, so nothing that needs Rails runs here until it is set up. Teleport sync needs only git. Before anything that does need Rails (local specs, `bin/dev`, the `qa-steps` skill), run `wtm adopt "$(basename "$PWD")"` once; it installs dependencies and creates the databases, and takes a few minutes. Check with `test -f .agents/port && bundle check` if unsure whether it has run.
+
 The plumbing is the wtm plugin's (`bb wtm cloud …`, see the `wtm-cloud` skill). This skill is the order James wants it used in.
 
 ## 1. Plan
@@ -58,7 +60,7 @@ Sync fails on uncommitted tracked changes in the worktree. Never discard them to
 
 ## 4. Follow-ups
 
-Review the work as a reviewer would: run the targeted specs locally, check it against the plan and the repo rules. Send what needs changing to the same session, repeating that it stops before the PR; it queues behind a turn that is still running:
+Review the work as a reviewer would: read the diff, check it against the plan and the repo rules, and read which specs the session ran and their results. Do not run specs here unless the worktree has been set up; CI runs them again on the PR. Send what needs changing to the same session, repeating that it stops before the PR; it queues behind a turn that is still running:
 
     claude -p "<follow-up>" --cloud <session id> --output-format json
 
@@ -66,9 +68,9 @@ End the turn again and wait for the next notice, then sync again (step 3). Keep 
 
 ## 5. PR, review app and QA
 
-When the session reports the work done (`pre-pr-review` converged, targeted specs passing, no PR opened) and it matches the plan, open the PR. There is no local QA step: James QAs on a review app, or reads the code when the change has nothing to click. Local QA through the `qa-steps` skill happens only when James asks for it.
+When the session reports the work done (`pre-pr-review` converged, targeted specs passing, no PR opened) and it matches the plan, open the PR. There is no local QA step: James QAs on a review app, or reads the code when the change has nothing to click. Local QA through the `qa-steps` skill happens only when James asks for it, after `wtm adopt` sets the worktree up.
 
-1. **Open the PR.** Run the `create-pr` skill from this thread, on the session's branch, and **skip its review rounds**: the cloud session already ran them on exactly this code. Add a `## QA steps` section to the body, after **For reviewers**: numbered steps, each with an **Expect:** naming a specific state, written to the rules in `qa-steps` step 6 (window, account, action, expected state; every state the change touches). Write them for the review app: its staging seed data or the branch's preview scenario, and sign-in through **Admin → Emails** (`docs/operations/review-apps.md`). Leave the section out when nothing in the change can be clicked.
+1. **Open the PR.** Run the `create-pr` skill from this thread, on the session's branch, and **skip its review rounds and `optimize-tests`**: the cloud session already ran them on exactly this code, and the light worktree cannot run specs. Add a `## QA steps` section to the body, after **For reviewers**: numbered steps, each with an **Expect:** naming a specific state, written to the rules in `qa-steps` step 6 (window, account, action, expected state; every state the change touches). Write them for the review app: its staging seed data or the branch's preview scenario, and sign-in through **Admin → Emails** (`docs/operations/review-apps.md`). Leave the section out when nothing in the change can be clicked.
 
 2. **Decide whether it needs a review app.** It does when the change has a page, flow or email a person would click through, or behavior that only shows on a deploy. It does not for backend-only, spec, docs or tooling changes. When it needs data the staging seed lacks, have the session add `db/seeds/previews/<branch>.rb` from the existing scenarios before the PR opens.
 

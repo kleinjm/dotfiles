@@ -2,11 +2,12 @@
 <Card title="Decision inbox" subtitle={items.length == 0 ? "Nothing waiting on you" : plural(items.length, "decision") + " waiting"} icon="Inbox" state="live">
   {items.length == 0 ? <Empty icon="Check" title="No open decisions" /> : null}
   {items.map((d) => (
-    <Details title={d.task + ": " + d.question} open={true}>
-      <Text muted>{"Asked " + fmt(d.asked_at, "date") + " · @thread:" + d.thread}</Text>
+    <Details title={d.task} open={true}>
+      <Text>{d.question}</Text>
+      <Text muted size="sm">{"Asked " + fmt(d.asked_at, "date") + " · @thread:" + d.thread + (d.recommend ? " · recommended: " + d.recommend : "")}</Text>
       <Row wrap>
         {d.options.map((o) => (
-          <Button variant={o == d.recommend ? "primary" : "secondary"} onClick={() => send("inbox answer " + d.id + " " + JSON.stringify(o))}>{o == d.recommend ? o + " (recommended)" : o}</Button>
+          <Button variant={o == d.recommend ? "primary" : "secondary"} onClick={() => send("inbox answer " + d.id + " " + JSON.stringify(o))}>{o}</Button>
         ))}
         <Button variant="secondary" onClick={() => insert("inbox answer " + d.id + " ")}>Other…</Button>
       </Row>

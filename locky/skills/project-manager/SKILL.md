@@ -1,14 +1,14 @@
 ---
-name: epic-manager
-description: Coordinate one epic (a GitHub issue whose work splits into several PRs) from a dedicated "<Subject> Epic" thread - own its sub-issue breakdown, "blocked by" links and waves, ask the orchestrator to start each sub-issue once its blockers merge, and settle decisions that span tasks. Use when Main Orchestrator spawns an epic thread, or when James says "manage this epic", "coordinate these sub-issues" or "/epic-manager".
+name: project-manager
+description: Coordinate one epic (a GitHub issue whose work splits into several PRs) from a dedicated "Epic Manager" thread - own its sub-issue breakdown, "blocked by" links and waves, ask the orchestrator to start each sub-issue once its blockers merge, and settle decisions that span tasks. Use when Main Orchestrator spawns an epic thread, or when James says "manage this epic", "coordinate these sub-issues" or "/project-manager".
 argument-hint: "<epic issue number>"
 ---
 
-# Epic manager
+# Project manager
 
 This thread coordinates one epic. It works one level above the task threads and one below James; Main Orchestrator still starts and cleans up every task. It never writes code, never opens a PR, and never creates a worktree. Its state lives in GitHub (the epic issue, its sub-issues and their "blocked by" links), so it survives compaction: re-read GitHub before acting, never trust memory of the graph.
 
-Run it from a thread titled `<Subject> Epic`, rooted at `/workspace/web` with no worktree. Every question it stops on for James goes to the decision inbox first (the `decision-inbox` skill), then here.
+Run it from a thread titled `Epic Manager`, or `Epic Manager: <Subject>` when more than one epic runs at once, rooted at `/workspace/web` with no worktree. Every question it stops on for James goes to the decision inbox first (the `decision-inbox` skill), then here.
 
 ## 1. Read the epic
 

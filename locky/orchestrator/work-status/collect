@@ -13,7 +13,7 @@ trap 'rm -rf "$tmp"' EXIT
 bb thread list --json \
   | jq --arg p "$PROJECT" '[.[] | select(.archivedAt == null and .deletedAt == null and .projectId == $p)
       | select(((.title // "") | test("Orchestrator")) | not)
-      | select(.environmentIsWorktree == true or ((.title // "") | endswith(" Epic")))]' > "$tmp/threads.json"
+      | select(.environmentIsWorktree == true or ((.title // "") | startswith("Epic Manager")))]' > "$tmp/threads.json"
 bb wtm cloud list --json > "$tmp/sessions.json" 2>/dev/null || echo '[]' > "$tmp/sessions.json"
 [ -s "$INBOX" ] && cp "$INBOX" "$tmp/inbox.json" || echo '[]' > "$tmp/inbox.json"
 
@@ -64,7 +64,7 @@ jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slu
     | {
         id: $th.id, title: ($th.title // $th.titleFallback), status: $th.status,
         branch: $th.environmentBranchName, worktree: ($th.environmentPath // "" | split("/") | last),
-        stage: (if (($th.title // "") | endswith(" Epic")) then "Coordinating epic" else (["Planning", "Cloud work", "PR opened", "CI and bot review", "QA", "Landing", "Merged: cleanup"][$stage]) end),
+        stage: (if (($th.title // "") | startswith("Epic Manager")) then "Coordinating epic" else (["Planning", "Cloud work", "PR opened", "CI and bot review", "QA", "Landing", "Merged: cleanup"][$stage]) end),
         state: (if ($blockers | length) > 0 then "blocked" elif $merged then "done" else "active" end),
         blockers: $blockers,
         sessions: [$sess[] | {id, title, status: .remoteStatus, url, branch}],

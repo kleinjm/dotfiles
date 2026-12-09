@@ -1,0 +1,21 @@
+<let data={load("/workspace/web/.bb/status/prs.json", {fallback: {updated_at: "never", prs: []}})} />
+<let ci={(p) => p.checks.total == 0 ? "none" : (p.checks.failed > 0 ? "❌ " + p.checks.failed + " failing" : (p.checks.pending > 0 ? "⏳ " + p.checks.pending + " running" : "✅ green"))} />
+<let review={(p) => p.reviewDecision == "APPROVED" ? "✅ approved" : (p.reviewDecision == "CHANGES_REQUESTED" ? "❌ changes" : (p.reviewDecision == "REVIEW_REQUIRED" ? "⏳ required" : "none"))} />
+<let status={(p) => p.state != "OPEN" ? p.state.toLowerCase() : (p.isDraft ? "draft" : (p.mergeStateStatus == "DIRTY" ? "conflict" : (p.mergeStateStatus == "BEHIND" ? "behind base" : "open")))} />
+<let openPrs={data.prs.filter((p) => p.state == "OPEN")} />
+<Card title="Pull requests" subtitle={plural(openPrs.length, "open PR") + " · updated " + data.updated_at} icon="GitPullRequest" state="live">
+  {data.prs.length == 0 ? <Empty icon="Check" title="No PRs in flight" /> : (
+    <Table dense rows={data.prs.map((p) => ({
+      PR: "[#" + p.number + " " + p.title + "](" + p.url + ")",
+      Issue: p.issues.map((n) => "[#" + n + "](https://github.com/EscrowSafe/web/issues/" + n + ")").join(" "),
+      Status: status(p),
+      CI: ci(p),
+      Review: review(p),
+      Base: p.base,
+      Risk: p.risk,
+      Size: "+" + p.additions + " −" + p.deletions,
+      Thread: p.thread ? p.thread.title : "",
+      Updated: fmt(p.updatedAt, "date")
+    }))} />
+  )}
+</Card>

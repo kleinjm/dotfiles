@@ -19,18 +19,21 @@ bb wtm cloud list --json > "$tmp/sessions.json" 2>/dev/null || echo '[]' > "$tmp
 
 branches=$(jq -r --slurpfile s "$tmp/sessions.json" \
   '[.[].environmentBranchName] + [$s[0][] | .branch] | map(select(. != null and . != "")) | unique[]' "$tmp/threads.json")
-echo '[]' > "$tmp/prs.json"
-for b in $branches; do
-  gh pr list -R "$REPO" --head "$b" --state all --limit 5 \
-    --json number,title,url,state,isDraft,headRefName,baseRefName,reviewDecision,mergeStateStatus,labels,statusCheckRollup,updatedAt 2>/dev/null \
-    | jq '[.[] | {
+PR_FIELDS=number,title,url,state,isDraft,headRefName,baseRefName,reviewDecision,mergeStateStatus,labels,statusCheckRollup,updatedAt,closingIssuesReferences,additions,deletions,author,body
+pr_json() {
+  jq '[.[] | {
         number, title, url, state, isDraft, head: .headRefName, base: .baseRefName, reviewDecision, mergeStateStatus,
         preview: ([.labels[].name] | index("preview") != null),
         checks: (.statusCheckRollup // [] | map(.conclusion // .state // .status) as $c | {
           total: ($c | length),
           failed: ($c | map(select(. == "FAILURE" or . == "ERROR" or . == "TIMED_OUT" or . == "CANCELLED")) | length),
           pending: ($c | map(select(. == "IN_PROGRESS" or . == "QUEUED" or . == "PENDING" or . == "EXPECTED" or . == "WAITING")) | length)
-        }) }]' > "$tmp/pr1.json"
+        }),
+        issues: ([.closingIssuesReferences[]? | .number] + [(.body // "") | scan("(?i)(?:fix(?:es)?|close[sd]?|resolve[sd]?|related to|part of|refs?)\\s+\\[?(?:EscrowSafe/web)?#(\\d+)\\b(?!\\]\\([^)]*/pull/)") | .[0] | tonumber] | unique), risk: ((.body // "") | capture("\\*\\*Risk:\\*\\*\\s*(?<r>[^\\n]+)").r? // ""), additions, deletions, updatedAt, author: .author.login }]'
+}
+gh pr list -R "$REPO" --author @me --state open --limit 50 --json "$PR_FIELDS" 2>/dev/null | pr_json > "$tmp/prs.json" || echo '[]' > "$tmp/prs.json"
+for b in $branches; do
+  gh pr list -R "$REPO" --head "$b" --state all --limit 5 --json "$PR_FIELDS" 2>/dev/null | pr_json > "$tmp/pr1.json"
   jq -s 'add' "$tmp/prs.json" "$tmp/pr1.json" > "$tmp/prs2.json" && mv "$tmp/prs2.json" "$tmp/prs.json"
 done
 
@@ -85,3 +88,14 @@ jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slu
       }
   ] | {updated_at: $at, tasks: .}' > "$OUT_DIR/work.json.tmp"
 mv "$OUT_DIR/work.json.tmp" "$OUT_DIR/work.json"
+
+jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slurpfile p "$tmp/prs.json" \
+  --arg at "$(TZ=America/Denver date '+%-I:%M %p %Z')" '
+  ($p[0] | unique_by(.number)) as $all
+  | [$all[] | . as $pr
+    | ([$t[0][] | select(.environmentBranchName == $pr.head)] + [$t[0][] | select(.id as $id | [$s[0][] | select(.branch == $pr.head) | .ownerThreadId] | index($id))]) as $th
+    | $pr + {thread: ($th[0] | if . then {id, title: (.title // .titleFallback)} else null end)}]
+  | map(select(.state == "OPEN" or ((.updatedAt | fromdateiso8601) > (now - 7*86400))))
+  | sort_by([(if .state == "OPEN" then 0 else 1 end), -.number])
+  | {updated_at: $at, prs: .}' > "$OUT_DIR/prs.json.tmp"
+mv "$OUT_DIR/prs.json.tmp" "$OUT_DIR/prs.json"

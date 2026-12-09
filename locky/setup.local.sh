@@ -63,6 +63,7 @@ if [ -d "$web/.git" ]; then
   # iris_pin follows a card file only inside the thread's workspace, so the cards are copied in too.
   mkdir -p "$web/.bb/cards"
   cp --remove-destination "${dotfiles}/locky/orchestrator/work-status/work.iris" "$web/.bb/cards/work.iris"
+  cp --remove-destination "${dotfiles}/locky/orchestrator/work-status/prs.iris" "$web/.bb/cards/prs.iris"
   cp --remove-destination "${dotfiles}/locky/skills/decision-inbox/inbox.iris" "$web/.bb/cards/inbox.iris"
   grep -qxF '.bb/' "$web/.git/info/exclude" 2>/dev/null || echo '.bb/' >>"$web/.git/info/exclude"
 fi

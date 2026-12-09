@@ -7,6 +7,8 @@ description: Put a question for James into the shared decision inbox instead of 
 
 James answers worker-thread questions from one card pinned in the orchestrator instead of visiting each thread. The inbox is one log, `/workspace/web/.bb/inbox/decisions.jsonl`, written only through the `inbox` helper beside this file (`~/.bb/skills/decision-inbox/inbox`). The helper also keeps `open.json`, the open questions the card reads.
 
+The inbox is for decisions only. An action James must take himself (run a data migration, add a token or secret, flip a setting, click something in a third-party UI) is not a decision and never goes in the inbox: send it to the orchestrator thread in one `bb thread tell`, starting `todo:`, with what to do, where, the PR it belongs to, and when it becomes doable (for example "after #N deploys"). The orchestrator puts it on James's to-do list and tells this thread when he marks it done. Keep working on everything that does not need it.
+
 ## In a worker thread: asking
 
 Every time this thread ends a turn to wait on James for a decision, add each question to the inbox as well as asking it in the thread:

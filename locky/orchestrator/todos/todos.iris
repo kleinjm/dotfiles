@@ -1,0 +1,14 @@
+<let todos={load("/workspace/web/.bb/todos/open.json", {fallback: []})} />
+<Card title="James: to do" subtitle={plural(todos.length, "action") + " only you can take"} icon="ListTodo" tone="warn" state="live">
+  {todos.length == 0 ? <Empty icon="Check" title="Nothing for you to do" /> : (
+    <Stack>
+      {todos.map((t) => (
+        <Callout tone="warn" title={t.title} icon="Hand">
+          {t.details}
+          {t.not_yet ? <Text muted>{"**Not yet:** " + t.not_yet}</Text> : null}
+          <Button variant="primary" icon="Check" onClick={() => send("todo done " + t.id)}>Done</Button>
+        </Callout>
+      ))}
+    </Stack>
+  )}
+</Card>

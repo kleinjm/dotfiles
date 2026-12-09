@@ -17,8 +17,25 @@ bb thread list --json \
 bb wtm cloud list --json > "$tmp/sessions.json" 2>/dev/null || echo '[]' > "$tmp/sessions.json"
 [ -s "$INBOX" ] && cp "$INBOX" "$tmp/inbox.json" || echo '[]' > "$tmp/inbox.json"
 
-branches=$(jq -r --slurpfile s "$tmp/sessions.json" \
-  '[.[].environmentBranchName] + [$s[0][] | .branch] | map(select(. != null and . != "")) | unique[]' "$tmp/threads.json")
+# Branches each thread owns, best evidence first (lower prio wins a tie): what its worktree has checked out now,
+# bb's recorded branch (bb does not follow a later checkout), its cloud sessions' branches, then branches the worktree
+# checked out recently (cloud work syncs back onto claude/... branches, and stacks are rebased branch by branch).
+jq -c '.[] | {id, path: (.environmentPath // ""), branch: (.environmentBranchName // "")}' "$tmp/threads.json" \
+  | while read -r th; do
+      id=$(jq -r .id <<<"$th"); path=$(jq -r .path <<<"$th")
+      jq -cn --arg t "$id" --arg b "$(jq -r .branch <<<"$th")" '{thread: $t, branch: $b, prio: 1}'
+      if [ -n "$path" ] && [ -d "$path" ]; then
+        jq -cn --arg t "$id" --arg b "$(git -C "$path" branch --show-current 2>/dev/null)" '{thread: $t, branch: $b, prio: 0}'
+        git -C "$path" reflog -n 100 --format=%gs HEAD 2>/dev/null \
+          | sed -n 's/^checkout: moving from .* to \(.*\)$/\1/p' | sort -u \
+          | jq -cR --arg t "$id" '{thread: $t, branch: ., prio: 3}'
+      fi
+    done > "$tmp/owners.jsonl"
+jq -c '.[] | {thread: .ownerThreadId, branch, prio: 2}' "$tmp/sessions.json" >> "$tmp/owners.jsonl"
+jq -s --slurpfile t "$tmp/threads.json" '[$t[0][].id] as $ids
+  | map(select(.branch != "" and .branch != "main" and (.branch | test("^[0-9a-f]{7,40}$") | not) and (.thread as $x | $ids | index($x))))
+  | group_by(.branch) | map(min_by(.prio))' "$tmp/owners.jsonl" > "$tmp/owners.json"
+branches=$(jq -r '.[].branch' "$tmp/owners.json")
 PR_FIELDS=number,title,url,state,isDraft,headRefName,baseRefName,reviewDecision,mergeStateStatus,labels,statusCheckRollup,updatedAt,closingIssuesReferences,additions,deletions,author,body
 pr_json() {
   jq '[.[] | {
@@ -37,13 +54,20 @@ for b in $branches; do
   jq -s 'add' "$tmp/prs.json" "$tmp/pr1.json" > "$tmp/prs2.json" && mv "$tmp/prs2.json" "$tmp/prs.json"
 done
 
-jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slurpfile p "$tmp/prs.json" \
+# A PR belongs to the thread owning its head branch, else (a stacked PR) to the thread owning its base, followed down the stack.
+jq --slurpfile o "$tmp/owners.json" '
+  unique_by(.number) as $prs
+  | ($o[0] | map({key: .branch, value: .thread}) | from_entries) as $own
+  | reduce range(0; 10) as $_ ($prs | map(. + {owner: $own[.head]});
+      (map(select(.owner != null) | {key: .head, value: .owner}) | from_entries) as $byhead
+      | map(if .owner == null then . + {owner: ($own[.base] // $byhead[.base])} else . end))' "$tmp/prs.json" > "$tmp/prs_owned.json"
+
+jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slurpfile p "$tmp/prs_owned.json" \
   --slurpfile i "$tmp/inbox.json" --arg at "$(TZ=America/Denver date '+%-I:%M %p %Z')" '
   ($p[0] | unique_by(.number)) as $allprs
   | [$t[0][] | . as $th
     | ([$s[0][] | select(.ownerThreadId == $th.id)]) as $sess
-    | ([$th.environmentBranchName] + [$sess[].branch] | map(select(. != null))) as $br
-    | ([$allprs[] | select(.head as $h | $br | index($h))]) as $prs
+    | ([$allprs[] | select(.owner == $th.id)]) as $prs
     | ([$i[0][] | select(.thread == $th.id)]) as $asks
     | ($prs | map(select(.state == "OPEN"))) as $open
     | ($prs | length > 0 and ($prs | all(.state == "MERGED" or .state == "CLOSED")) and ($prs | any(.state == "MERGED"))) as $merged
@@ -66,7 +90,7 @@ jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slu
        elif ($sess | length) > 0 then 1 else 0 end) as $stage
     | {
         id: $th.id, title: ($th.title // $th.titleFallback), status: $th.status,
-        branch: $th.environmentBranchName, worktree: ($th.environmentPath // "" | split("/") | last),
+        branch: ($prs | map(select(.state == "OPEN")) | first | .head) // $th.environmentBranchName, worktree: ($th.environmentPath // "" | split("/") | last),
         stage: (if (($th.title // "") | startswith("Project Manager")) then "Coordinating project" else (["Planning", "Cloud work", "PR opened", "CI and bot review", "QA", "Landing", "Merged: cleanup"][$stage]) end),
         state: (if ($blockers | length) > 0 then "blocked" elif $merged then "done" else "active" end),
         blockers: $blockers,
@@ -89,11 +113,11 @@ jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slu
   ] | {updated_at: $at, tasks: .}' > "$OUT_DIR/work.json.tmp"
 mv "$OUT_DIR/work.json.tmp" "$OUT_DIR/work.json"
 
-jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slurpfile p "$tmp/prs.json" \
+jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slurpfile p "$tmp/prs_owned.json" \
   --arg at "$(TZ=America/Denver date '+%-I:%M %p %Z')" '
   ($p[0] | unique_by(.number)) as $all
   | [$all[] | . as $pr
-    | ([$t[0][] | select(.environmentBranchName == $pr.head)] + [$t[0][] | select(.id as $id | [$s[0][] | select(.branch == $pr.head) | .ownerThreadId] | index($id))]) as $th
+    | ([$t[0][] | select(.id == $pr.owner)]) as $th
     | $pr + {thread: ($th[0] | if . then {id, title: (.title // .titleFallback)} else null end)}]
   | map(select(.state == "OPEN" or ((.updatedAt | fromdateiso8601) > (now - 7*86400))))
   | sort_by([(if .state == "OPEN" then 0 else 1 end), -.number])

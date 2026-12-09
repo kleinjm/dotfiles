@@ -8,10 +8,11 @@ touch "$FILE"
 
 usage() {
   cat <<'USAGE'
-inbox ask --task <name> --question <text> --option <label> [--option <label> ...] [--recommend <label>]
-    Adds an open question from this thread ($BB_THREAD_ID) and prints its id.
+inbox ask --task <name> --question <markdown> --option <label> [--option <label> ...] [--recommend <label>] [--link <markdown link> ...]
+    Write PRs, issues and other references as Markdown links. Adds an open question from this thread ($BB_THREAD_ID) and prints its id.
 inbox answer <id> <answer>     Records the answer (the orchestrator relays it to the asking thread).
 inbox resolve <id>             Closes a question answered somewhere else, such as in the worker's own thread.
+inbox refresh                  Rebuilds open.json from the log.
 inbox list [--all]             Open questions, or every record with --all, as JSON lines.
 USAGE
 }
@@ -20,36 +21,42 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 OPEN_JSON="$(dirname "$FILE")/open.json"
 
+# Markdown for the card: bare #N, PR N and PR #N become links; existing Markdown links are kept as written.
+LINKIFY='def linkify: (. // "") | gsub("(?<md>\\[[^\\]]*\\]\\([^)]*\\))|\\bPR\\s*#?(?<pr>[0-9]{3,6})\\b|(?<pre>^|[^\\w/\\[])#(?<num>[0-9]{3,6})\\b";
+  if .md then .md elif .pr then "[PR #\(.pr)](https://github.com/EscrowSafe/web/pull/\(.pr))" else "\(.pre)[#\(.num)](https://github.com/EscrowSafe/web/pull/\(.num))" end);'
+
 latest() { jq -cs 'group_by(.id) | map(reduce .[] as $r ({}; . + $r)) | sort_by(.asked_at) | .[]' "$FILE"; }
 
 # open.json is what the orchestrator's card loads: it re-reads a JSON array, not the JSONL log.
 append() {
   (
     flock 9
-    printf '%s\n' "$1" >> "$FILE"
-    latest | jq -cs 'map(select(.status == "open"))' > "$OPEN_JSON.tmp" && mv "$OPEN_JSON.tmp" "$OPEN_JSON"
+    [ -z "$1" ] || printf '%s\n' "$1" >> "$FILE"
+    latest | jq -cs "$LINKIFY"' map(select(.status == "open") | . + {task_md: (.task | linkify), question_md: (.question | linkify), links_md: [(.links // [])[] | linkify]})' > "$OPEN_JSON.tmp" && mv "$OPEN_JSON.tmp" "$OPEN_JSON"
   ) 9>"$FILE.lock"
 }
 
 case "${1:-}" in
   ask)
     shift
-    task="" question="" recommend="" options=()
+    task="" question="" recommend="" options=() links=()
     while [ $# -gt 0 ]; do
       case "$1" in
         --task) task=$2; shift 2 ;;
         --question) question=$2; shift 2 ;;
         --option) options+=("$2"); shift 2 ;;
         --recommend) recommend=$2; shift 2 ;;
+        --link) links+=("$2"); shift 2 ;;
         *) usage >&2; exit 2 ;;
       esac
     done
     [ -n "$task" ] && [ -n "$question" ] && [ -n "${BB_THREAD_ID:-}" ] || { usage >&2; exit 2; }
     id="d$(date +%s)$RANDOM"
+    lnks=$(printf '%s\n' "${links[@]+"${links[@]}"}" | jq -R . | jq -cs 'map(select(length > 0))')
     opts=$(printf '%s\n' "${options[@]+"${options[@]}"}" | jq -R . | jq -cs 'map(select(length > 0))')
     append "$(jq -cn --arg id "$id" --arg thread "$BB_THREAD_ID" --arg task "$task" --arg q "$question" \
-      --arg rec "$recommend" --argjson opts "$opts" --arg at "$(now)" \
-      '{id: $id, thread: $thread, task: $task, question: $q, options: $opts, recommend: $rec, status: "open", asked_at: $at}')"
+      --arg rec "$recommend" --argjson opts "$opts" --argjson links "$lnks" --arg at "$(now)" \
+      '{id: $id, thread: $thread, task: $task, question: $q, options: $opts, recommend: $rec, links: $links, status: "open", asked_at: $at}')"
     echo "$id"
     ;;
   answer)
@@ -60,6 +67,9 @@ case "${1:-}" in
   resolve)
     [ $# -eq 2 ] || { usage >&2; exit 2; }
     append "$(jq -cn --arg id "$2" --arg at "$(now)" '{id: $id, status: "resolved", answered_at: $at}')"
+    ;;
+  refresh)
+    append ""
     ;;
   list)
     if [ "${2:-}" = "--all" ]; then latest; else latest | jq -c 'select(.status == "open")'; fi

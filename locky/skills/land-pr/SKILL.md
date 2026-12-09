@@ -17,6 +17,14 @@ authorizes the `/trunk merge` PR comment. Every other rule stands: no force
 push, no rewriting reviewed history, no replies on human-authored threads, no
 `@coderabbitai approve`.
 
+## Stacked PRs
+
+When this thread owns a stack of PRs, it follows these rules, so a fix costs one CI run per PR, not one per restack:
+
+1. **Land the bottom first.** As soon as the PR based on `main` is green and approved, merge it through Trunk (step 3). Don't hold it for the PRs above it.
+2. **Check locally before pushing.** Before pushing a fix, run the failing spec, then the specs `bin/affected_specs <base>` lists for that PR, and push only once they pass. CI then confirms the fix instead of finding the failure.
+3. **Restack only onto a green base.** Fix every red PR from the bottom up first, then restack each PR onto its base once. A restack onto a red base spends a CI run that has to be repeated.
+
 ## 1. Find the PR
 
     pwd                      # must be under /workspace/web-worktrees/

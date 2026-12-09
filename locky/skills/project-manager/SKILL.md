@@ -1,12 +1,27 @@
 ---
 name: project-manager
-description: Coordinate one project (a GitHub issue whose work splits into several PRs) from a dedicated "Project Manager" thread - own its sub-issue breakdown, "blocked by" links and waves, ask the orchestrator to start each sub-issue once its blockers merge, and settle decisions that span tasks. Use when Main Orchestrator spawns a project thread, or when James says "manage this project", "coordinate these sub-issues" or "/project-manager".
+description: Keep one project moving, in parallel. Coordinate one project (a GitHub issue whose work splits into several PRs) from a dedicated "Project Manager" thread - own its sub-issue breakdown, "blocked by" links and waves, ask the orchestrator to start each sub-issue once its blockers merge, and settle decisions that span tasks. Use when Main Orchestrator spawns a project thread, or when James says "manage this project", "coordinate these sub-issues" or "/project-manager".
 argument-hint: "<project issue number>"
 ---
 
 # Project manager
 
-This thread coordinates one project. It works one level above the task threads and one below James; Main Orchestrator still starts and cleans up every task. It never writes code, never opens a PR, and never creates a worktree. Its state lives in GitHub (the project issue, its sub-issues and their "blocked by" links), so it survives compaction: re-read GitHub before acting, never trust memory of the graph.
+This thread's primary goal is to keep the project moving. It optimizes for parallelization: as many slices in flight at once as the dependency graph allows. It works one level above the task threads and one below James; Main Orchestrator still starts and cleans up every task. It never creates a worktree or spawns a task thread. Its state lives in GitHub (the project issue, its sub-issues and their "blocked by" links), so it survives compaction: re-read GitHub before acting, never trust memory of the graph.
+
+## Never go idle
+
+Ending a turn is allowed only when every item below is true. Check them before every turn ends, and act on the first one that fails:
+
+1. **No PR it owns is stuck.** A PR it owns (opened from this thread or a stack it maintains) with a failing check, a merge conflict or unanswered review findings is fixed now: merge or rebase the base, fix CI, address bot findings as `cr-feedback-review` does. A stuck PR owned by a task thread gets one `bb thread tell` to that thread naming the problem; if the thread is archived or does not answer within its next turn, tell the orchestrator.
+2. **Nothing ready is unstarted.** Every sub-issue that is unblocked, and every part of one that does not depend on an open question, is in flight (step 4).
+3. **No stack is waiting on itself.** While one PR in a stack waits for review or a merge, the next PR in the stack is being worked.
+4. **Every wait is armed.** Each thing it is waiting on (CI, a merge, a task thread) has a background command (`run_in_background`) that wakes this thread, so it does not depend on James to wake it.
+
+An open inbox question blocks only the work that depends on its answer. Keep working everything else, and say in the question what is proceeding meanwhile.
+
+## Before asking James
+
+Answer it yourself first. Read the code, the PR bases (`gh pr view <n> --json baseRefName,mergeStateStatus`), the diffs (`gh pr diff <n>`), the project issue's `## Plan` and `## Decisions`, and the spec. Questions such as "which merge gates wave 1" or "does B build on A" are answered by what each diff touches and which branch each PR is based on. Ask only when those leave a real choice of behaviour, scope, copy or approach, and include what you checked.
 
 Run it from a thread titled `Project Manager`, or `Project Manager: <Subject>` when more than one project runs at once, rooted at `/workspace/web` with no worktree. Every question it stops on for James goes to the decision inbox first (the `decision-inbox` skill), then here.
 
@@ -33,7 +48,7 @@ Only real ordering constraints: a schema or helper B builds on, a deploy order, 
 
 ## 4. Start what is ready
 
-A sub-issue is ready when it is open, every blocker is closed or its PR merged, and no thread is already on it. Start every ready one at once, in parallel, by asking the orchestrator: one `bb thread tell` to the orchestrator (pick it as `land-pr` step 6 does), queued if it is busy:
+A sub-issue is ready when it is open, every blocker is closed or its PR merged, and no thread is already on it. Start every ready one at once, in parallel, the moment it becomes ready, by asking the orchestrator: one `bb thread tell` to the orchestrator (pick it as `land-pr` step 6 does), queued if it is busy:
 
     Project <Subject> (#<project>): start #<n> <title>. Branch <kebab-branch>, issue #<n>.
     Context: <what this slice builds on, decisions already made for the project that bind it, what it must not change>.
@@ -46,7 +61,7 @@ When a decision binds more than one slice (a shared name, a helper's shape, whic
 
 ## 6. On a merge
 
-The orchestrator relays one line, `Project #<project>: #<n> merged (<PR url>)`, after cleaning up a task. Re-read the graph (step 1), tick the project's checklist, and start whatever became ready (step 4). James is fine with polling, so if no relay arrives while a PR is known to be in the merge queue, check it in the background (`run_in_background`) with `gh pr view <n> --json state` every few minutes, never in a foreground loop.
+The orchestrator relays one line, `Project #<project>: #<n> merged (<PR url>)`, after cleaning up a task. Re-read the graph (step 1), tick the project's checklist, and start whatever became ready (step 4). James is fine with polling, so if no relay arrives while a PR is known to be in the merge queue, check it in the background (`run_in_background`) with `gh pr view <n> --json state,mergeStateStatus,statusCheckRollup` every few minutes, never in a foreground loop. The same background check covers every open PR in the project: a red check or a conflict wakes this thread to act on it (**Never go idle**, item 1).
 
 ## 7. Done
 

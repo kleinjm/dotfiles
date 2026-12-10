@@ -31,7 +31,7 @@
   },
   "enabledPlugins": {
     "ruby-lsp@claude-plugins-official": true,
-    "figma@claude-plugins-official": true,
+    "figma@claude-plugins-official": false,
     "cc-plugin-you-should-know@builtin": false
   },
   "extraKnownMarketplaces": {

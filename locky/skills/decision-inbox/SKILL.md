@@ -1,6 +1,6 @@
 ---
 name: decision-inbox
-description: Put a question for James into the shared decision inbox instead of leaving it only in this thread, and answer inbox items from the orchestrator. Use in any EscrowSafe/web worker thread whenever it stops to ask James something (a major decision in cloud-handoff, a best-of-N pick, a blocked land-pr), and in an Orchestrator thread when a message starts with "inbox answer".
+description: Put a question for James into the shared decision inbox instead of leaving it only in this thread, and answer inbox items from the orchestrator. Use in any EscrowSafe/web worker thread and in the orchestrator for its own questions whenever it stops to ask James something (a major decision in cloud-handoff, a best-of-N pick, a blocked land-pr), and in an Orchestrator thread when a message starts with "inbox answer".
 ---
 
 # Decision inbox
@@ -32,6 +32,8 @@ An answer from the inbox arrives as a `bb thread tell` from the orchestrator: `I
 The card is `inbox.iris` beside this file, copied on boot to `/workspace/web/.bb/cards/inbox.iris` and pinned from there with `iris_pin` by `file`, once per orchestrator thread; it re-reads `open.json` every 2 s. Its buttons send a message `inbox answer <id> "<option>"`, or James types `inbox answer <id> <free text>`. For each one:
 
     thread=$(~/.bb/skills/decision-inbox/inbox answer <id> '<answer>')
+
+When `$thread` is the orchestrator's own id (`$BB_THREAD_ID`), the question was the orchestrator's: act on the answer here instead of relaying it.
     bb thread tell "$thread" --mode auto 'Inbox answer <id>: <answer>'
 
 `--mode auto` starts an idle worker at once and queues behind a busy one. Reply to James in one line naming the task and the answer. Answering through the card is James's request to message that thread, so no further confirmation is needed.

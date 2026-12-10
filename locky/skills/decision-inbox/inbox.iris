@@ -6,7 +6,7 @@
       {(d.task_parts || []).some((p) => p.href) ? <Text muted size="sm">{d.task_parts.map((p) => p.href ? <Link href={p.href}>{p.text}</Link> : p.text)}</Text> : null}
       <Text>{(d.question_parts || [{text: d.question}]).map((p) => p.href ? <Link href={p.href}>{p.text}</Link> : p.text)}</Text>
       {(d.link_parts || []).map((l) => <Text size="sm">{l.map((p) => p.href ? <Link href={p.href}>{p.text}</Link> : p.text)}</Text>)}
-      <Text muted size="sm">{"Asked " + fmt(d.asked_at, "date") + " · @thread:" + d.thread}</Text>
+      <Threads ids={[d.thread]} title={"Asked " + fmt(d.asked_at, "date")} />
       <List divided>
         {d.options.map((o) => (
           <Item title={o} detail={o == d.recommend ? "Recommended" : undefined} icon={o == d.recommend ? "Star" : "Circle"} tone={o == d.recommend ? "good" : undefined} onClick={() => send(`inbox answer ${d.id} "${o}"`)} />

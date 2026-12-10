@@ -80,7 +80,7 @@ When the session reports the work done (`pre-pr-review` converged, targeted spec
 
    **The cloud session records the QA by default.** Once the app is up, send the session a follow-up (step 4's mechanics) with the app URL, the PR number and the `## QA steps`, asking it to walk them with Playwright and record the whole main flow as a video; screenshots of each step's expected result are a bonus. The session has the QA notes, the browser and push access, and the media reaches this thread through git, not teleport: teleport carries only the transcript and the branch. The brief tells the session to:
 
-   - run Playwright with `NODE_PATH` unset (`env -u NODE_PATH npx playwright ...`): `NODE_PATH=$(npm root -g)` hides the project's Playwright in cloud sessions;
+   - drive the walk with the project's Playwright, run with `NODE_PATH` unset (`env -u NODE_PATH npx playwright ...`), since `NODE_PATH=$(npm root -g)` hides it in cloud sessions; but record video with the container's Playwright, leaving `NODE_PATH` set and running the script from outside the checkout: the project's version needs `ffmpeg-1013`, the container has only `ffmpeg-1011`, and even a symlink writes no `.webm`;
    - read the basic-auth credentials from the cloud environment's `REVIEW_APP_BASIC_AUTH_USER` and `REVIEW_APP_BASIC_AUTH_PASSWORD` and pass them as `httpCredentials`, never in a URL, a screenshot or the video;
    - record with a context opened with `recordVideo: { dir }`, closing the context to flush the `.webm`, and screenshot each expected result as `step-<k>.png`;
    - accept the Terms of Service modal in the script: it shows on each new user's first sign-in and renders late, so wait up to 8 s for it;

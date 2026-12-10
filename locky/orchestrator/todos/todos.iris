@@ -4,8 +4,9 @@
     <Stack>
       {todos.map((t) => (
         <Callout tone="warn" title={t.title} icon="Hand">
-          {t.details}
-          {t.not_yet ? <Text muted>{"**Not yet:** " + t.not_yet}</Text> : null}
+          {t.thread ? <Threads ids={[t.thread]} /> : null}
+          <Text>{(t.details_parts || [{text: t.details}]).map((p) => p.href ? <Link href={p.href}>{p.text}</Link> : p.text)}</Text>
+          {t.not_yet ? <Text muted>{["Not yet: "].concat((t.not_yet_parts || [{text: t.not_yet}]).map((p) => p.href ? <Link href={p.href}>{p.text}</Link> : p.text))}</Text> : null}
           <Button variant="primary" icon="Check" onClick={() => send("todo done " + t.id)}>Done</Button>
         </Callout>
       ))}

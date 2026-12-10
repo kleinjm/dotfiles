@@ -68,6 +68,8 @@ End the turn again and wait for the next notice, then sync again (step 3). Keep 
 
 ## 5. PR, review app and QA
 
+A finished change always goes up as a PR. Never leave it as a local commit for James to review, and never ask him to choose between the two.
+
 When the session reports the work done (`pre-pr-review` converged, targeted specs passing, no PR opened) and it matches the plan, open the PR. There is no local QA step: James QAs on a review app, or reads the code when the change has nothing to click. Local QA through the `qa-steps` skill happens only when James asks for it, after `wtm adopt` sets the worktree up.
 
 1. **Open the PR.** Run the `create-pr` skill from this thread, on the session's branch, and **skip its review rounds and `optimize-tests`**: the cloud session already ran them on exactly this code, and the light worktree cannot run specs. Add a `## QA steps` section to the body, after **For reviewers**: numbered steps, each with an **Expect:** naming a specific state, written to the rules in `qa-steps` step 6 (window, account, action, expected state; every state the change touches). Write them for the review app: its staging seed data or the branch's preview scenario, signing in as the seeded QA admin (`review-app-qa@escrowsafe.com`, password and code from `heroku config:get REVIEW_APP_QA_PASSWORD` / `REVIEW_APP_QA_SIGN_IN_CODE`; never `heroku run`), and customers through the sign-in links and codes under **Admin → Emails** (`docs/operations/review-apps.md#signing-in-as-the-qa-admin`). A review app's database starts empty, so a data migration or backfill cannot be verified there. Leave the section out when nothing in the change can be clicked.

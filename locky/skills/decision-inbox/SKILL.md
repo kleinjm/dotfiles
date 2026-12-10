@@ -23,7 +23,7 @@ Every time this thread ends a turn to wait on James for a decision, add each que
 - Two to four short options; put the one you recommend in `--recommend` as well.
 - Note each id it prints. If James answers in this thread instead, close the item with `inbox resolve <id>` so the card stops showing it.
 
-Not for status updates, QA-ready notices or anything that needs no answer.
+Not for status updates, QA-ready notices or anything that needs no answer. Never ask whether to open a PR or leave a local commit for review: a finished change always goes up as a PR.
 
 An answer from the inbox arrives as a `bb thread tell` from the orchestrator: `Inbox answer <id>: <answer>`. Treat it exactly as James's reply in this thread, and carry on.
 

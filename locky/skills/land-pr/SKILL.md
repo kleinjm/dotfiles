@@ -24,6 +24,7 @@ When this thread owns a stack of PRs, it follows these rules, so a fix costs one
 1. **Land the bottom first.** As soon as the PR based on `main` is green and approved, merge it through Trunk (step 3). Don't hold it for the PRs above it.
 2. **Check locally before pushing.** Before pushing a fix, run the failing spec, then the specs `bin/affected_specs <base>` lists for that PR, and push only once they pass. CI then confirms the fix instead of finding the failure.
 3. **Restack only onto a green base.** Fix every red PR from the bottom up first, then restack each PR onto its base once. A restack onto a red base spends a CI run that has to be repeated.
+4. **One cleanup when the whole stack has merged.** Run steps 3 and 4 for each PR as it lands, but send the cleanup request (step 6) only once the stack's last PR has merged, and name every PR in the stack in it (one `PR:` line each). A merged PR at the bottom is not a reason to clean up while the worktree still holds the rest; the last merge always is.
 
 ## 1. Find the PR
 
@@ -104,8 +105,11 @@ Run it as the ENTIRE command, from the worktree (it is already the shell's direc
 
 Then wait in the background, with `run_in_background`, on a loop that asks
 Trunk for the PR's queue state every 60s and exits when `state` is `merged`,
-when it changes to a state it has not shown before in this wait, or after
-45 minutes:
+or when it changes to a state it has not shown before in this wait. It has no
+time limit: Trunk merges whenever the queue reaches the PR, which can take
+hours. If the background command is stopped for any reason (a timeout, a
+restart), re-arm it at once. Never end a turn with a queued PR and no wait
+armed on it: a merge nobody is watching for leaves the worktree behind.
 
     set -a; . /workspace/.secrets/trunk.env; set +a   # never print the token
     curl -s https://api.trunk.io/v1/getSubmittedPullRequest \
@@ -156,14 +160,15 @@ Send exactly one message:
 
     bb thread tell "$orchestrator" --mode "$mode" --message-file - <<'EOF2'
     Cleanup request from land-pr: <worktree-name>
-    PR: <pr-url> (MERGED)
-    Merge commit: <merge-sha>
+    PR: <pr-url> (MERGED, <merge-sha>)    one line per PR this worktree landed, the whole stack for a stack
     Thread: <$BB_THREAD_ID>
-    Branch checks passed: clean status, nothing unpushed, merged into origin/main.
+    Branch checks passed: clean status, nothing unpushed, every PR merged into origin/main.
     Cloud sessions: <"none", "archived N", or each session renamed [Archive] with its URL>
     EOF2
 
 `<worktree-name>` is `basename "$PWD"`, not the branch name.
+
+The request is the only way the worktree gets cleaned up. Send it whenever this thread's work is finished, including after anything it does past the merge (watching a deploy, checking production, a follow-up question). Saying "the worktree can be cleaned up" in a reply is not a request and is never enough: if this thread did post-merge work, send the request at the end of it.
 
 Then stop. Do not run more commands in the worktree: the orchestrator archives
 this thread and deletes the directory, and a live session in it can recreate

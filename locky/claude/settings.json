@@ -1,1 +1,6 @@
-{ "model": "opus" }
+{
+  "model": "opus",
+  "env": {
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "15"
+  }
+}

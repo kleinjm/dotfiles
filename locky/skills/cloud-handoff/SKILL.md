@@ -105,3 +105,7 @@ When the session reports the work done (`pre-pr-review` converged, targeted spec
 ## 6. Land
 
 When James says to land it, run `land-pr`. It merges the PR(s), archives this thread's cloud sessions, and asks the orchestrator to clean up the worktree and this thread.
+
+## Keeping context small
+
+Every wake re-reads this thread's whole context, so tokens scale with context size times wakes. Background waits exit only on a terminal state (CI finished, PR merged, failed, a new review), never on progress. Message the orchestrator only with a cleanup request (`land-pr`), a `todo:` action or an answer to its question: never status updates, which the work card already shows. After the PR opens, run `/compact` before the review and landing phase, so the planning and sync history is not carried through every CI wake.

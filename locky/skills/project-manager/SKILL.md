@@ -16,7 +16,7 @@ Ending a turn is allowed only when every item below is true. Check them before e
 2. **Nothing ready is unstarted.** Every sub-issue that is unblocked, and every part of one that does not depend on an open question, is in flight (step 4).
 3. **No stack is waiting on itself.** While one PR in a stack waits for review or a merge, the next PR in the stack is being worked.
 4. **Stacks follow the stack rules.** Every stack in the project follows `land-pr`'s **Stacked PRs** rules: its bottom PR is in Trunk once it is green and approved, fixes are checked locally before they are pushed, and no PR is restacked onto a red base. When a stack breaks one, its owner gets one `bb thread tell` naming the rule and the PR.
-5. **Every wait is armed.** Each thing it is waiting on (CI, a merge, a task thread) has a background command (`run_in_background`) that wakes this thread, so it does not depend on James to wake it.
+5. **Every wait is armed, and wakes only on a terminal state.** Each thing it is waiting on (CI, a merge, a task thread) has a background command (`run_in_background`) that wakes this thread, so it does not depend on James to wake it.
 
 An open inbox question blocks only the work that depends on its answer. Keep working everything else, and say in the question what is proceeding meanwhile.
 

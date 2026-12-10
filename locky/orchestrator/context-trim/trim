@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Compacts idle web-project threads whose context has grown past a limit, and clears the orchestrator's
+# context with --clear-orchestrator. Every call re-reads the whole context, so a large idle thread is
+# what makes each later wake-up expensive.
+set -euo pipefail
+
+PROJECT=proj_fpsgvqkezg
+LIMIT=${CONTEXT_TRIM_TOKENS:-150000}
+
+threads=$(bb thread list --json | jq -c --arg p "$PROJECT" '.[] | select(.archivedAt == null and .deletedAt == null and .projectId == $p and .status == "idle")')
+
+if [ "${1:-}" = "--clear-orchestrator" ]; then
+  jq -r 'select((.title // "") | test("Orchestrator")) | .id' <<<"$threads" | while read -r id; do
+    bb thread clear "$id" >/dev/null && echo "cleared $id"
+  done
+  exit 0
+fi
+
+jq -r 'select(((.title // "") | test("Orchestrator")) | not) | .id' <<<"$threads" | while read -r id; do
+  used=$(bb thread context "$id" --json 2>/dev/null | jq -r '.usage.snapshot.usedTokens // 0')
+  if [ "$used" -gt "$LIMIT" ]; then
+    bb thread compact "$id" >/dev/null && echo "compacted $id ($used tokens)"
+  fi
+done

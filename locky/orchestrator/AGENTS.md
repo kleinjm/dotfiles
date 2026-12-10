@@ -59,6 +59,8 @@ Sync it by copying (`cp --remove-destination`), never by symlinking. A symlink b
 - **Messaging threads.** `bb thread tell <id>` only when James asks for it, to relay an inbox answer, or to relay a merge to a project thread.
 - **Land PR.** A worker thread runs `/land-pr` to take its PR to merged through Trunk and then sends this thread a cleanup request; the skill is at `locky/skills/land-pr` in dotfiles, symlinked into `~/.bb/skills/`.
 
+- **Token budget.** Each call re-reads the whole thread context, so cost is context size times wakes. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=15` (`locky/claude/settings.json`) compacts sessions early. Automation "Context trim" (`auto_8xgvr0dajdu`, every 15 min, `orchestrator/context-trim/trim`) compacts idle worker threads over 150k tokens; "Orchestrator daily clear" (`auto_6omvs-gvtlu`, 4:00 am) clears idle Orchestrator threads, so state must live in bb, GitHub and the pinned cards, never only in this chat. The genui plugin is disabled; reply with `iris` blocks. Workers message this thread only with cleanup requests, `todo:` actions and answers to its questions.
+
 ## Rules
 
 - **Never write changes in this thread.** Not application code, not skills, docs or config in the repo, and not a "quick" edit to a file James names. Every change, however small, goes to a worktree thread, which hands it to the cloud as **Every task starts local** describes. Start it without asking where it should run.

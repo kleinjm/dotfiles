@@ -45,7 +45,8 @@ otherwise ask.
 ## 2. Converge: CI and bot reviews
 
 Wait with background commands, never a foreground polling loop: each poll
-lands in the chat history. A Bash call with `run_in_background` re-invokes this
+lands in the chat history. A wait exits only when there is something to act on
+(finished, failed, new review), never to report progress. A Bash call with `run_in_background` re-invokes this
 thread when it exits, so start the wait and end the turn. No background agents.
 
 Loop until CI is green on the head commit **and** no unresolved bot thread is
@@ -104,8 +105,10 @@ Queue it by posting the Trunk command as a PR comment, as James:
 Run it as the ENTIRE command, from the worktree (it is already the shell's directory), exactly in that form: no `cd` before it, no `;` or `&&` chain, no `| tail`, no `-R` or other flag, no double quotes. An allow rule matches only when its text is the whole command, so any other form falls through to the auto-mode classifier, which blocks it. Check `git log @{u}..` and `git status --porcelain` in separate commands first. If it is still blocked, report the exact command to the orchestrator rather than trying another form.
 
 Then wait in the background, with `run_in_background`, on a loop that asks
-Trunk for the PR's queue state every 60s and exits when `state` is `merged`,
-or when it changes to a state it has not shown before in this wait. It has no
+Trunk for the PR's queue state every 60s and exits only on a terminal state:
+`merged`, or the PR failing or leaving the queue (failed, cancelled, removed).
+Intermediate states (pending, testing, waiting) never end the wait: each wake
+re-reads this whole thread's context, so a wake must mean there is work to do. It has no
 time limit: Trunk merges whenever the queue reaches the PR, which can take
 hours. If the background command is stopped for any reason (a timeout, a
 restart), re-arm it at once. Never end a turn with a queued PR and no wait

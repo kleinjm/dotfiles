@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec /workspace/dotfiles/locky/orchestrator/context-trim/trim --clear-orchestrator

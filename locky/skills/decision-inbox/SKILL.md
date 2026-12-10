@@ -19,7 +19,7 @@ Every time this thread ends a turn to wait on James for a decision, add each que
       [--link '[#<n>](https://github.com/EscrowSafe/web/pull/<n>) (<what it is>)' ...]
 
 - One decision per question, the same rule as the numbered list in the thread. Phrase it so it reads without the thread: name the PR, page or file it is about.
-- Write every PR and issue as a Markdown link saying what it is, in `--task` and `--question` alike: `[#6627](https://github.com/EscrowSafe/web/pull/6627) (subscriptions crash fix)`. The same for any other external reference (a review app, a Figma frame, a Rollbar item): `[review app](https://...)`. Add the ones James needs to decide with as `--link '<Markdown link>'`, repeatable; the card lists them under the question. The helper also links any bare `#N` or `PR N` it finds, but that link carries no description.
+- Write every PR and issue as a Markdown link saying what it is, in `--task` and `--question` alike: `[#6627](https://github.com/EscrowSafe/web/pull/6627) (subscriptions crash fix)`. The same for any other external reference (a review app, a Figma frame, a Rollbar item): `[review app](https://...)`. Add the ones James needs to decide with as `--link '<Markdown link>'`, repeatable; the card lists them under the question. The helper turns Markdown links into real links for the card, and also links any bare `#N` or `PR N` it finds, but that link carries no description.
 - Two to four short options; put the one you recommend in `--recommend` as well.
 - Note each id it prints. If James answers in this thread instead, close the item with `inbox resolve <id>` so the card stops showing it.
 

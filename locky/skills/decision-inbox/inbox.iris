@@ -3,9 +3,9 @@
   {items.length == 0 ? <Empty icon="Check" title="No open decisions" /> : null}
   {items.map((d) => (
     <Details title={d.task} open={true}>
-      {d.task_md && d.task_md != d.task ? <Text muted size="sm">{d.task_md}</Text> : null}
-      <Text>{d.question_md || d.question}</Text>
-      {(d.links_md || []).length > 0 ? <Text size="sm">{d.links_md.map((l) => "- " + l).join("\n")}</Text> : null}
+      {(d.task_parts || []).some((p) => p.href) ? <Text muted size="sm">{d.task_parts.map((p) => p.href ? <Link href={p.href}>{p.text}</Link> : p.text)}</Text> : null}
+      <Text>{(d.question_parts || [{text: d.question}]).map((p) => p.href ? <Link href={p.href}>{p.text}</Link> : p.text)}</Text>
+      {(d.link_parts || []).map((l) => <Text size="sm">{l.map((p) => p.href ? <Link href={p.href}>{p.text}</Link> : p.text)}</Text>)}
       <Text muted size="sm">{"Asked " + fmt(d.asked_at, "date") + " · @thread:" + d.thread}</Text>
       <List divided>
         {d.options.map((o) => (

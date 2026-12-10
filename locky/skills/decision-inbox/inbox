@@ -21,9 +21,19 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 OPEN_JSON="$(dirname "$FILE")/open.json"
 
-# Markdown for the card: bare #N, PR N and PR #N become links; existing Markdown links are kept as written.
-LINKIFY='def linkify: (. // "") | gsub("(?<md>\\[[^\\]]*\\]\\([^)]*\\))|\\bPR\\s*#?(?<pr>[0-9]{3,6})\\b|(?<pre>^|[^\\w/\\[])#(?<num>[0-9]{3,6})\\b";
-  if .md then .md elif .pr then "[PR #\(.pr)](https://github.com/EscrowSafe/web/pull/\(.pr))" else "\(.pre)[#\(.num)](https://github.com/EscrowSafe/web/pull/\(.num))" end);'
+# The card cannot render Markdown held in a value, so each text becomes parts: {text} or {text, href}.
+# Markdown links keep their text and URL; bare #N, PR N and PR #N link to EscrowSafe/web/pull/N.
+LINKIFY='def parts: (. // "")
+  | [match("\\[(?<t>[^\\]]*)\\]\\((?<u>[^)]*)\\)|\\bPR\\s*#?(?<pr>[0-9]{3,6})\\b|(?<![\\w/\\[])#(?<num>[0-9]{3,6})\\b"; "g")] as $ms
+  | . as $s
+  | reduce $ms[] as $m ({pos: 0, out: []};
+      ($m.captures | map({key: .name, value: .string}) | from_entries) as $c
+      | .out += [{text: $s[.pos:$m.offset]}]
+      | .out += [if $c.t then {text: $c.t, href: $c.u}
+                 elif $c.pr then {text: ("PR #" + $c.pr), href: ("https://github.com/EscrowSafe/web/pull/" + $c.pr)}
+                 else {text: ("#" + $c.num), href: ("https://github.com/EscrowSafe/web/pull/" + $c.num)} end]
+      | .pos = $m.offset + $m.length)
+  | .out + [{text: $s[.pos:]}] | map(select(.text != ""));'
 
 latest() { jq -cs 'group_by(.id) | map(reduce .[] as $r ({}; . + $r)) | sort_by(.asked_at) | .[]' "$FILE"; }
 
@@ -32,7 +42,7 @@ append() {
   (
     flock 9
     [ -z "$1" ] || printf '%s\n' "$1" >> "$FILE"
-    latest | jq -cs "$LINKIFY"' map(select(.status == "open") | . + {task_md: (.task | linkify), question_md: (.question | linkify), links_md: [(.links // [])[] | linkify]})' > "$OPEN_JSON.tmp" && mv "$OPEN_JSON.tmp" "$OPEN_JSON"
+    latest | jq -cs "$LINKIFY"' map(select(.status == "open") | . + {task_parts: (.task | parts), question_parts: (.question | parts), link_parts: [(.links // [])[] | parts]})' > "$OPEN_JSON.tmp" && mv "$OPEN_JSON.tmp" "$OPEN_JSON"
   ) 9>"$FILE.lock"
 }
 

@@ -7,6 +7,7 @@
     "allow": [
       "Bash(gh api graphql:*)",
       "Bash(gh pr comment:*)",
+      "Bash(gh pr comment * --body '/trunk merge')",
       "Bash(git push:*)",
       "Bash(wtm cleanup:*)",
       "Bash(yes:*)",

@@ -100,6 +100,8 @@ Queue it by posting the Trunk command as a PR comment, as James:
 
     gh pr comment <n> --body '/trunk merge'
 
+Run it as the ENTIRE command, from the worktree (it is already the shell's directory), exactly in that form: no `cd` before it, no `;` or `&&` chain, no `| tail`, no `-R` or other flag, no double quotes. An allow rule matches only when its text is the whole command, so any other form falls through to the auto-mode classifier, which blocks it. Check `git log @{u}..` and `git status --porcelain` in separate commands first. If it is still blocked, report the exact command to the orchestrator rather than trying another form.
+
 Then wait in the background, with `run_in_background`, on a loop that asks
 Trunk for the PR's queue state every 60s and exits when `state` is `merged`,
 when it changes to a state it has not shown before in this wait, or after

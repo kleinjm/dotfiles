@@ -26,3 +26,7 @@ its test commands.
 ## Code
 
 - Write logic belongs in an `ApplicationService`, not in `before_save` / `after_save` callbacks.
+
+## QA videos
+
+- A QA walk recorded with `playwright-cli` or a Playwright script writes `steps.json` (`[{ "t": <seconds from recording start>, "text": "<the QA step, one spoken sentence>" }]`) as it goes, and is published through `/workspace/dotfiles/locky/bin/qa-narrate <video> steps.json walkthrough.mp4`, which burns in the captions and adds the voice-over. `cloud-handoff` step 5 has the details.

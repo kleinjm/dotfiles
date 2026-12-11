@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Burn per-step captions into a QA walk video and add a synthetic voice-over.
+
+usage: qa-narrate VIDEO STEPS OUT.mp4 [--tts auto|piper|flite|none] [--keep DIR]
+
+STEPS is JSON: [{"t": 0.0, "text": "Sign in as the QA admin"}, ...], or JSONL of
+the same objects. "t" is seconds from the start of the recording.
+
+TTS, first that works under --tts auto:
+  $QA_TTS_CMD  shell command; gets the line on stdin and the WAV path as $1
+  piper        neural, offline; mise installs it, voice in $PIPER_VOICE
+  flite        built into Debian's ffmpeg; robotic but always there
+"""
+import argparse
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+
+PIPER = ["mise", "x", "uv@latest", "pipx:piper-tts@latest", "--", "piper"]
+VOICE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
+VOICE = os.environ.get(
+    "PIPER_VOICE",
+    os.path.expanduser("~/.local/share/piper-voices/en_US-lessac-medium.onnx"),
+)
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, check=True, **kw)
+
+
+def duration(path):
+    out = run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+        capture_output=True, text=True,
+    ).stdout.strip()
+    return float(out)
+
+
+def load_steps(path):
+    with open(path) as f:
+        raw = f.read().strip()
+    steps = json.loads(raw) if raw.startswith("[") else [json.loads(l) for l in raw.splitlines() if l.strip()]
+    return sorted(({"t": float(s["t"]), "text": s["text"].strip()} for s in steps), key=lambda s: s["t"])
+
+
+def srt_time(sec):
+    ms = int(round(sec * 1000))
+    return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
+def write_srt(steps, total, path):
+    with open(path, "w") as f:
+        for i, s in enumerate(steps):
+            end = steps[i + 1]["t"] if i + 1 < len(steps) else total
+            f.write(f"{i + 1}\n{srt_time(s['t'])} --> {srt_time(max(end - 0.05, s['t'] + 0.5))}\n{s['text']}\n\n")
+
+
+def ensure_voice():
+    if os.path.exists(VOICE):
+        return
+    os.makedirs(os.path.dirname(VOICE), exist_ok=True)
+    for suffix in ("", ".json"):
+        run(["curl", "-sSfL", "-o", VOICE + suffix, VOICE_URL + suffix])
+
+
+def tts_hook(text, wav):
+    run(["sh", "-c", os.environ["QA_TTS_CMD"] + ' "$1"', "qa-tts", wav], input=text, text=True)
+
+
+def tts_piper(text, wav):
+    ensure_voice()
+    run(PIPER + ["-m", VOICE, "-f", wav], input=text, text=True, capture_output=True)
+
+
+def tts_flite(text, wav):
+    escaped = text.replace("\\", "\\\\").replace("'", "’").replace(":", "\\:")
+    run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"flite=text='{escaped}':voice=slt", wav])
+
+
+ENGINES = {"hook": tts_hook, "piper": tts_piper, "flite": tts_flite}
+
+
+def pick_engine(choice):
+    if choice == "none":
+        return None, None
+    order = [choice] if choice != "auto" else (["hook"] if os.environ.get("QA_TTS_CMD") else []) + ["piper", "flite"]
+    for name in order:
+        try:
+            probe = os.path.join(tempfile.mkdtemp(), "probe.wav")
+            ENGINES[name]("Test.", probe)
+            return name, ENGINES[name]
+        except Exception as e:
+            print(f"qa-narrate: {name} TTS unavailable ({e})", file=sys.stderr)
+    return None, None
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("video")
+    ap.add_argument("steps")
+    ap.add_argument("out")
+    ap.add_argument("--tts", default="auto", choices=["auto", "hook", "piper", "flite", "none"])
+    ap.add_argument("--keep", help="directory to keep captions.srt and voice.wav in")
+    a = ap.parse_args()
+
+    work = a.keep or tempfile.mkdtemp(prefix="qa-narrate-")
+    os.makedirs(work, exist_ok=True)
+    steps = load_steps(a.steps)
+    total = duration(a.video)
+    srt = os.path.join(work, "captions.srt")
+    write_srt(steps, total, srt)
+
+    name, engine = pick_engine(a.tts)
+    inputs = ["-i", a.video]
+    audio_map = []
+    if engine:
+        clips = []
+        for i, s in enumerate(steps):
+            wav = os.path.join(work, f"step-{i + 1}.wav")
+            engine(s["text"], wav)
+            end = steps[i + 1]["t"] if i + 1 < len(steps) else total
+            if duration(wav) > end - s["t"]:
+                print(f"qa-narrate: step {i + 1} narration ({duration(wav):.1f}s) overruns its {end - s['t']:.1f}s slot", file=sys.stderr)
+            clips.append((wav, s["t"]))
+        voice = os.path.join(work, "voice.wav")
+        args = [x for wav, _ in clips for x in ("-i", wav)]
+        delays = "".join(f"[{i}:a]adelay={int(t * 1000)}:all=1[a{i}];" for i, (_, t) in enumerate(clips))
+        mix = "".join(f"[a{i}]" for i in range(len(clips))) + f"amix=inputs={len(clips)}:normalize=0,apad,atrim=0:{total}"
+        run(["ffmpeg", "-v", "error", "-y", *args, "-filter_complex", delays + mix, "-ar", "48000", voice])
+        inputs += ["-i", voice]
+        audio_map = ["-map", "1:a", "-c:a", "aac", "-b:a", "96k"]
+
+    style = "FontName=DejaVu Sans,FontSize=14,PrimaryColour=&H00FFFFFF,BackColour=&H40000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=24"
+    vf = f"subtitles={shlex.quote(srt)}:force_style='{style}',pad=ceil(iw/2)*2:ceil(ih/2)*2"
+    run([
+        "ffmpeg", "-v", "error", "-y", *inputs,
+        "-vf", vf, "-map", "0:v", *audio_map,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart", "-shortest" if audio_map else "-sn", a.out,
+    ])
+    print(f"{a.out}: {len(steps)} captions, voice-over: {name or 'none'}, {os.path.getsize(a.out)} bytes")
+    if not a.keep:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

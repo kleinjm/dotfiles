@@ -6,11 +6,17 @@
     <Stack>
       {todos.map((t) => (
         <Callout tone="warn" title={t.title} icon="Hand">
-          {t.thread ? <Threads ids={[t.thread]} /> : null}
-          <Text>{inline(t.details_parts || [{text: t.details}])}</Text>
-          {urls(t).length > 0 ? <Row wrap>{urls(t).map((p) => <Button variant="ghost" size="sm" icon="Copy" onClick={() => copy(p.href)}>{"Copy " + p.text + " URL"}</Button>)}</Row> : null}
-          {t.not_yet ? <Text muted>{["Not yet: "].concat(inline(t.not_yet_parts || [{text: t.not_yet}]))}</Text> : null}
-          <Button variant="primary" icon="Check" onClick={() => send("todo done " + t.id)}>Done</Button>
+          <Stack gap="sm">
+            {t.thread ? <Threads ids={[t.thread]} /> : null}
+            <Text>{inline(t.details_parts || [{text: t.details}])}</Text>
+            {urls(t).length > 0 ? <Row wrap>{urls(t).map((p) => <Button variant="ghost" size="sm" icon="Copy" onClick={() => copy(p.href)}>{"Copy " + p.text + " URL"}</Button>)}</Row> : null}
+            {t.not_yet ? <Text muted>{["Not yet: "].concat(inline(t.not_yet_parts || [{text: t.not_yet}]))}</Text> : null}
+            <Row>
+              <Button variant="primary" icon="Check" onClick={() => send("todo done " + t.id)}>Done</Button>
+              <Button variant="ghost" icon="X" onClick={() => send("todo wontdo " + t.id)}>Won't do</Button>
+              <Button variant="ghost" icon="MessageCircleQuestion" onClick={() => insert("todo followup " + t.id + ": ")}>Ask follow up</Button>
+            </Row>
+          </Stack>
         </Callout>
       ))}
     </Stack>

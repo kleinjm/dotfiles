@@ -15,14 +15,24 @@ Ending a turn is allowed only when every item below is true. Check them before e
 1. **No PR it owns is stuck.** A PR it owns (opened from this thread or a stack it maintains) with a failing check, a merge conflict or unanswered review findings is fixed now: merge or rebase the base, fix CI, address bot findings as `cr-feedback-review` does. A stuck PR owned by a task thread gets one `bb thread tell` to that thread naming the problem; if the thread is archived or does not answer within its next turn, tell the orchestrator.
 2. **Nothing ready is unstarted.** Every sub-issue that is unblocked, and every part of one that does not depend on an open question, is in flight (step 4).
 3. **No stack is waiting on itself.** While one PR in a stack waits for review or a merge, the next PR in the stack is being worked.
-4. **Stacks follow the stack rules.** Every stack in the project follows `land-pr`'s **Stacked PRs** rules: its bottom PR is in Trunk once it is green and approved, fixes are checked locally before they are pushed, and no PR is restacked onto a red base. When a stack breaks one, its owner gets one `bb thread tell` naming the rule and the PR.
-5. **Every wait is armed, and wakes only on a terminal state.** Each thing it is waiting on (CI, a merge, a task thread) has a background command (`run_in_background`) that wakes this thread, so it does not depend on James to wake it.
+4. **Stacks follow the stack rules.** Every stack in the project follows `land-pr`'s **Stacked PRs** rules: its bottom PR is in Trunk once it is green and approved (the moment a bottom PR turns green and approved, tell its thread to run `/land-pr` now; never let it sit), fixes are checked locally before they are pushed, and no PR is restacked onto a red base. When a stack breaks one, its owner gets one `bb thread tell` naming the rule and the PR.
+5. **Every wait is armed, and wakes only on a terminal state.** Each thing it is waiting on (CI, a merge, a task thread) has a background command (`run_in_background`) that wakes this thread, so it does not depend on James to wake it. Re-arm it at the end of every turn, including after a timeout. Watch PRs by number (`gh pr view <n>`), never by a guessed branch name. When a watch wakes on a changed state, act on it in the same turn rather than only reporting it.
 
 An open inbox question blocks only the work that depends on its answer. Keep working everything else, and say in the question what is proceeding meanwhile.
 
 ## Before asking James
 
 Answer it yourself first. Read the code, the PR bases (`gh pr view <n> --json baseRefName,mergeStateStatus`), the diffs (`gh pr diff <n>`), the project issue's `## Plan` and `## Decisions`, and the spec. Questions such as "which merge gates wave 1" or "does B build on A" are answered by what each diff touches and which branch each PR is based on. Ask only when those leave a real choice of behaviour, scope, copy or approach, and include what you checked.
+
+**Decide by precedent.** When an earlier decision in this project already settles the question (wave 1 was stacked, so wave 2 stacks the same way), decide it, record it under `## Decisions`, and carry on. Only new scope, user-facing copy and irreversible actions go to James.
+
+**Never guess names.** An app, branch, environment or thread name you have not read from a command's output is unknown: ask the thread that owns it, or look it up, never try a guess.
+
+## Status turns
+
+- A wakeup where nothing changed ends silently: no message.
+- A status turn lists only what changed since the last one and the action items. Never write "Nothing needs you"; an absent action-items list says it.
+- Never report a fact as unknown ("not tracked", "I don't know whether X merged") when a command can answer it. Run the command first.
 
 Run it from a thread titled `Project Manager`, or `Project Manager: <Subject>` when more than one project runs at once, rooted at `/workspace/web` with no worktree. Every question it stops on for James goes to the decision inbox first (the `decision-inbox` skill), then here.
 

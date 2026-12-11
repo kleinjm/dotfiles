@@ -12,6 +12,7 @@ usage() {
 todo add --title <text> [--details <markdown>] [--not-yet <condition>] [--thread <id>] [--id <slug>]
     Adds an open item and prints its id. --thread is the thread waiting on it (default $BB_THREAD_ID).
 todo done <id>     Marks the item done, drops it from open.json, and prints the waiting thread's id.
+todo wontdo <id>   Closes the item as won't do, drops it from open.json, and prints the waiting thread's id.
 todo refresh       Rebuilds open.json from the log.
 todo list [--all]  Open items, or every record with --all, as JSON lines.
 USAGE
@@ -63,10 +64,10 @@ case "${1:-}" in
       '{id: $id, title: $t, details: $d, not_yet: $n, thread: $th, status: "open", added_at: $at}')"
     echo "$id"
     ;;
-  done)
+  done|wontdo)
     [ $# -eq 2 ] || { usage >&2; exit 2; }
     latest | jq -e --arg id "$2" 'select(.id == $id)' >/dev/null || { echo "no todo $2" >&2; exit 1; }
-    append "$(jq -cn --arg id "$2" --arg at "$(now)" '{id: $id, status: "done", done_at: $at}')"
+    append "$(jq -cn --arg id "$2" --arg s "$1" --arg at "$(now)" '{id: $id, status: $s, closed_at: $at}')"
     latest | jq -r --arg id "$2" 'select(.id == $id) | .thread'
     ;;
   refresh)

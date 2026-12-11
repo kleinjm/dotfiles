@@ -2,5 +2,11 @@
   "model": "opus",
   "env": {
     "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "15"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(heroku config:get REVIEW_APP_QA_PASSWORD:*)",
+      "Bash(heroku config:get REVIEW_APP_QA_SIGN_IN_CODE:*)"
+    ]
   }
 }

@@ -1,12 +1,15 @@
 <let todos={load("/workspace/web/.bb/todos/open.json", {fallback: []})} />
+<let inline={(parts) => parts.map((p) => p.href ? <Link href={p.href}>{p.text}</Link> : (p.text || "").split("`").map((s, i) => i % 2 == 1 ? <Badge variant="outline">{s}</Badge> : s))} />
+<let urls={(t) => (t.details_parts || []).filter((p) => p.href)} />
 <Card title="James: to do" subtitle={plural(todos.length, "action") + " only you can take"} icon="ListTodo" tone="warn" state="live">
   {todos.length == 0 ? <Empty icon="Check" title="Nothing for you to do" /> : (
     <Stack>
       {todos.map((t) => (
         <Callout tone="warn" title={t.title} icon="Hand">
           {t.thread ? <Threads ids={[t.thread]} /> : null}
-          <Row wrap gap="sm" align="center">{(t.details_parts || [{text: t.details}]).map((p) => p.href ? <Button variant="ghost" size="sm" icon="ExternalLink" onClick={() => openUrl(p.href)}>{p.text}</Button> : <Text>{p.text}</Text>)}</Row>
-          {t.not_yet ? <Text muted>{["Not yet: "].concat((t.not_yet_parts || [{text: t.not_yet}]).map((p) => p.href ? <Link href={p.href}>{p.text}</Link> : p.text))}</Text> : null}
+          <Text>{inline(t.details_parts || [{text: t.details}])}</Text>
+          {urls(t).length > 0 ? <Row wrap>{urls(t).map((p) => <Button variant="ghost" size="sm" icon="Copy" onClick={() => copy(p.href)}>{"Copy " + p.text + " URL"}</Button>)}</Row> : null}
+          {t.not_yet ? <Text muted>{["Not yet: "].concat(inline(t.not_yet_parts || [{text: t.not_yet}]))}</Text> : null}
           <Button variant="primary" icon="Check" onClick={() => send("todo done " + t.id)}>Done</Button>
         </Callout>
       ))}

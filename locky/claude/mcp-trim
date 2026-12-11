@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Turns off claude.ai connectors that web worker sessions never use, per project
 # path in ~/.claude.json (Claude Code has no global per-server switch).
-# Usage: mcp-trim [path ...]   (default: /workspace/web and every worktree)
+# Usage: mcp-trim [path ...]   ((default: every worktree; the main checkout keeps Slack and Gmail for the orchestrator and check-ins))
 set -euo pipefail
 OFF='["claude.ai Notion","claude.ai Slack","claude.ai Claude Data","claude.ai Claude Docs","claude.ai Google Slides","claude.ai Google Sheets","claude.ai Google Docs","claude.ai Google Drive","claude.ai Gmail","claude.ai Google Calendar"]'
 paths=("$@")

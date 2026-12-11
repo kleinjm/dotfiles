@@ -25,6 +25,12 @@
         {w.thread ? <Threads ids={[w.thread.id]} /> : <Text muted>No live thread: run the Cleanup steps for this worktree.</Text>}
       </Callout>
     ))}
+    {(data.non_web || []).filter((n) => n.stale).map((n) => (
+      <Callout tone="bad" title={"Idle " + n.idle_minutes + " min: " + n.title} icon="TriangleAlert">
+        <Text>{n.repo + (n.unpushed > 0 ? " · " + n.unpushed + " unpushed" : "") + (n.dirty > 0 ? " · dirty tree" : "") + " · finish with land-repo"}</Text>
+        <Threads ids={[n.id]} />
+      </Callout>
+    ))}
     {data.tasks.length == 0 ? <Empty icon="Check" title="Nothing in progress" /> : (
       <List divided>
         {sortBy(data.tasks, "state").map((t) => (
@@ -32,6 +38,15 @@
         ))}
       </List>
     )}
+    {(data.non_web || []).length > 0 ? (
+      <Details title={"Other repos (" + data.non_web.length + ")"} open>
+        <List divided>
+          {data.non_web.map((n) => (
+            <Item title={n.title} detail={n.repo + " · " + (n.status == "idle" ? "idle " + n.idle_minutes + " min" : n.status) + (n.unpushed > 0 ? " · " + n.unpushed + " unpushed" : "") + (n.dirty > 0 ? " · dirty tree" : "")} icon={n.stale ? "CircleAlert" : "GitBranch"} tone={n.stale ? "bad" : (n.unpushed > 0 || n.dirty > 0 ? "warn" : "info")} onClick={() => insert("@thread:" + n.id + " ")} />
+          ))}
+        </List>
+      </Details>
+    ) : null}
     </Stack>
   )}
 </Card>

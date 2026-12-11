@@ -65,8 +65,30 @@ jq --slurpfile o "$tmp/owners.json" '
       (map(select(.owner != null) | {key: .head, value: .owner}) | from_entries) as $byhead
       | map(if .owner == null then . + {owner: ($own[.base] // $byhead[.base])} else . end))' "$tmp/prs.json" > "$tmp/prs_owned.json"
 
+# Threads in other repos (dotfiles and the like): no worktree, rooted outside web. They finish with the land-repo skill.
+bb thread list --json \
+  | jq -c --arg p "$PROJECT" '.[] | select(.archivedAt == null and .deletedAt == null and .projectId == $p)
+      | select(((.title // "") | test("Orchestrator")) | not)
+      | select(.environmentIsWorktree != true and (.environmentPath // "") != ""
+          and .environmentPath != "/workspace/web" and (.environmentPath | startswith("/workspace/web/") or startswith("/workspace/web-worktrees")) == false)' \
+  | while read -r th; do
+      path=$(jq -r .environmentPath <<<"$th")
+      root=$(git -C "$path" rev-parse --show-toplevel 2>/dev/null || true)
+      dirty=0; unpushed=0
+      if [ -n "$root" ]; then
+        dirty=$(git -C "$root" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+        unpushed=$(git -C "$root" rev-list --count '@{u}..HEAD' 2>/dev/null || echo 0)
+      fi
+      jq -c --arg repo "$(basename "${root:-$path}")" --argjson dirty "$dirty" --argjson unpushed "$unpushed" '
+        ((now * 1000 - .updatedAt) / 60000 | floor) as $idle_min
+        | {id, title: (.title // .titleFallback), status, path: .environmentPath, repo: $repo,
+           dirty: $dirty, unpushed: $unpushed,
+           idle_minutes: (if .status == "idle" then $idle_min else 0 end),
+           stale: (.status == "idle" and $idle_min > 30)}' <<<"$th"
+    done | jq -s 'sort_by(-.idle_minutes)' > "$tmp/non_web.json"
+
 jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slurpfile p "$tmp/prs_owned.json" \
-  --slurpfile i "$tmp/inbox.json" --slurpfile w "$tmp/worktrees.json" --argjson stale_after "${STALE_AFTER_SECONDS:-7200}" --arg at "$(TZ=America/Denver date '+%-I:%M %p %Z')" '
+  --slurpfile i "$tmp/inbox.json" --slurpfile w "$tmp/worktrees.json" --slurpfile nw "$tmp/non_web.json" --argjson stale_after "${STALE_AFTER_SECONDS:-7200}" --arg at "$(TZ=America/Denver date '+%-I:%M %p %Z')" '
   ($p[0] | unique_by(.number)) as $allprs
   | [$t[0][] | . as $th
     | ([$s[0][] | select(.ownerThreadId == $th.id)]) as $sess
@@ -124,7 +146,7 @@ jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slu
          thread: (if $th then {id: $th.id, title: ($th.title // $th.titleFallback)} else null end),
          prs: [$wprs[] | {number, url, title, mergedAt}], merged_at: $last.mergedAt,
          hours: (((now - ($last.mergedAt | fromdateiso8601)) / 3600) | floor)})) as $stale
-  | {updated_at: $at, tasks: $tasks, stale_worktrees: $stale}' > "$OUT_DIR/work.json.tmp"
+  | {updated_at: $at, tasks: $tasks, stale_worktrees: $stale, non_web: $nw[0]}' > "$OUT_DIR/work.json.tmp"
 mv "$OUT_DIR/work.json.tmp" "$OUT_DIR/work.json"
 
 jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slurpfile p "$tmp/prs_owned.json" \

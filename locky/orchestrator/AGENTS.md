@@ -25,6 +25,17 @@ Sync it by copying (`cp --remove-destination`), never by symlinking. A symlink b
 
   Then retitle it, in the same turn: `bb thread spawn` has no `--title`, so bb names the thread with the first N characters of the prompt, and a good brief produces a useless sidebar row like "Take the branch claude/cloud-session-author-identity to a m…". Run `bb thread update <id> --title "<name>"` with a 2-4 word noun phrase naming the subject — "Claude Permission Changes", "Scout APM Workers", "Agent Guidance Docs" — not a sentence and not a verb phrase. Name it after the feature, page or area, the same instinct as the `Subject` half of a PR title.
 
+  When the task comes from a GitHub issue, claim it in the same turn: assign it to James and move it to In Progress on the Web project board. Assign with `gh issue edit <n> -R EscrowSafe/web --add-assignee @me`, which adds James and keeps any other assignees. Then read the issue's item on the board (`projectItems` on the issue, filtered to project `PVT_kwDOCbpDA84Ag05e`) for its item id and current Status, and set Status with `updateProjectV2ItemFieldValue`:
+
+  ```sh
+  gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {
+    projectId: "PVT_kwDOCbpDA84Ag05e", itemId: "<item id>",
+    fieldId: "PVTSSF_lADOCbpDA84Ag05ezgV6J9w",
+    value: { singleSelectOptionId: "47fc9ee4" } }) { projectV2Item { id } } }'
+  ```
+
+  Skip the move when the Status is already In Progress, QA or Done!. Work with no issue gets neither step.
+
   The pull comes first because bb computes a worktree's "Merge base: main" diff against the **local** `main` ref in this checkout, not `origin/main`. Nothing fast-forwards it on its own, so once it drifts every worktree shows an inflated diff — a branch whose real change was 18 files once displayed as 137. `wtm` itself is not the problem: `create_git_worktree` in `tools/wtm/lib/worktree.sh` already fetches and branches from `origin/<base>`. Use `git pull --ff-only origin main`, not `git fetch origin main:main`, which git refuses while `main` is the checked-out branch here.
 
   `--no-setup` makes a light worktree: git checkout, ports, `.env` and copied files, but no `bin/setup`, so no gems, node modules or databases. The worker thread runs `wtm adopt <name>` when it needs them. Never create a worktree from bb's environment dialog or with `git worktree add`: only `wtm` sets up ports, `.env` and databases. Always file the thread under the `web` project.

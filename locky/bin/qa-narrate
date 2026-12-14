@@ -4,7 +4,9 @@
 usage: qa-narrate VIDEO STEPS OUT.mp4 [--tts auto|piper|flite|none] [--keep DIR]
 
 STEPS is JSON: [{"t": 0.0, "text": "Sign in as the QA admin"}, ...], or JSONL of
-the same objects. "t" is seconds from the start of the recording.
+the same objects. "t" is seconds from the start of the recording. When a step's line runs past
+the next step's "t", the video holds its last frame until the line ends, so
+only one voice speaks at a time and each line stays on its step.
 
 TTS, first that works under --tts auto:
   $QA_TTS_CMD  shell command; gets the line on stdin and the WAV path as $1
@@ -22,6 +24,7 @@ import tempfile
 
 PIPER = ["mise", "x", "uv@latest", "pipx:piper-tts@latest", "--", "piper"]
 VOICE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
+GAP = 0.3
 VOICE = os.environ.get(
     "PIPER_VOICE",
     os.path.expanduser("~/.local/share/piper-voices/en_US-lessac-medium.onnx"),
@@ -110,37 +113,58 @@ def main():
     work = a.keep or tempfile.mkdtemp(prefix="qa-narrate-")
     os.makedirs(work, exist_ok=True)
     steps = load_steps(a.steps)
-    total = duration(a.video)
-    srt = os.path.join(work, "captions.srt")
-    write_srt(steps, total, srt)
+    src_total = duration(a.video)
+    bounds = [s["t"] for s in steps[1:]] + [src_total]
 
     name, engine = pick_engine(a.tts)
-    inputs = ["-i", a.video]
-    audio_map = []
+    clips = []
     if engine:
-        clips = []
         for i, s in enumerate(steps):
             wav = os.path.join(work, f"step-{i + 1}.wav")
             engine(s["text"], wav)
-            end = steps[i + 1]["t"] if i + 1 < len(steps) else total
-            if duration(wav) > end - s["t"]:
-                print(f"qa-narrate: step {i + 1} narration ({duration(wav):.1f}s) overruns its {end - s['t']:.1f}s slot", file=sys.stderr)
-            clips.append((wav, s["t"]))
+            clips.append((wav, duration(wav)))
+
+    segments = []
+    if steps and steps[0]["t"] > 0:
+        segments.append((0.0, steps[0]["t"], 0.0))
+    out_t = segments[0][1] if segments else 0.0
+    for i, s in enumerate(steps):
+        length = max(bounds[i] - s["t"], 0.0)
+        hold = max(clips[i][1] + GAP - length, 0.0) if clips else 0.0
+        if hold:
+            print(f"qa-narrate: step {i + 1} narration ({clips[i][1]:.1f}s) overruns its {length:.1f}s slot; holding the video {hold:.1f}s", file=sys.stderr)
+        segments.append((s["t"], bounds[i], hold))
+        s["out"] = out_t
+        out_t += length + hold
+    total = out_t
+
+    srt = os.path.join(work, "captions.srt")
+    write_srt([{"t": s["out"], "text": s["text"]} for s in steps], total, srt)
+
+    style = "FontName=DejaVu Sans,FontSize=14,PrimaryColour=&H00FFFFFF,BackColour=&H40000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=24"
+    chains = "".join(
+        f"[0:v]trim={start}:{end}" + (f",tpad=stop_mode=clone:stop_duration={hold:.3f}" if hold else "") + f",setpts=PTS-STARTPTS[v{i}];"
+        for i, (start, end, hold) in enumerate(segments)
+    )
+    graph = chains + "".join(f"[v{i}]" for i in range(len(segments))) + f"concat=n={len(segments)}:v=1:a=0,"
+    graph += f"subtitles={shlex.quote(srt)}:force_style='{style}',pad=ceil(iw/2)*2:ceil(ih/2)*2[v]"
+
+    inputs = ["-i", a.video]
+    audio_map = []
+    if clips:
         voice = os.path.join(work, "voice.wav")
         args = [x for wav, _ in clips for x in ("-i", wav)]
-        delays = "".join(f"[{i}:a]adelay={int(t * 1000)}:all=1[a{i}];" for i, (_, t) in enumerate(clips))
+        delays = "".join(f"[{i}:a]adelay={int(s['out'] * 1000)}:all=1[a{i}];" for i, s in enumerate(steps))
         mix = "".join(f"[a{i}]" for i in range(len(clips))) + f"amix=inputs={len(clips)}:normalize=0,apad,atrim=0:{total}"
         run(["ffmpeg", "-v", "error", "-y", *args, "-filter_complex", delays + mix, "-ar", "48000", voice])
         inputs += ["-i", voice]
         audio_map = ["-map", "1:a", "-c:a", "aac", "-b:a", "96k"]
 
-    style = "FontName=DejaVu Sans,FontSize=14,PrimaryColour=&H00FFFFFF,BackColour=&H40000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=24"
-    vf = f"subtitles={shlex.quote(srt)}:force_style='{style}',pad=ceil(iw/2)*2:ceil(ih/2)*2"
     run([
         "ffmpeg", "-v", "error", "-y", *inputs,
-        "-vf", vf, "-map", "0:v", *audio_map,
+        "-filter_complex", graph, "-map", "[v]", *audio_map,
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p",
-        "-movflags", "+faststart", "-shortest" if audio_map else "-sn", a.out,
+        "-movflags", "+faststart", "-t", f"{total:.3f}", a.out,
     ])
     print(f"{a.out}: {len(steps)} captions, voice-over: {name or 'none'}, {os.path.getsize(a.out)} bytes")
     if not a.keep:

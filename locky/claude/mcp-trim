@@ -3,7 +3,7 @@
 # path in ~/.claude.json (Claude Code has no global per-server switch).
 # Usage: mcp-trim [path ...]   ((default: every worktree; the main checkout keeps Slack and Gmail for the orchestrator and check-ins))
 set -euo pipefail
-OFF='["claude.ai Notion","claude.ai Slack","claude.ai Claude Data","claude.ai Claude Docs","claude.ai Google Slides","claude.ai Google Sheets","claude.ai Google Docs","claude.ai Google Drive","claude.ai Gmail","claude.ai Google Calendar"]'
+OFF='["claude.ai Slack","claude.ai Claude Data","claude.ai Claude Docs","claude.ai Google Slides","claude.ai Google Sheets","claude.ai Google Docs","claude.ai Google Drive","claude.ai Gmail","claude.ai Google Calendar"]'
 paths=("$@")
 [ ${#paths[@]} -eq 0 ] && paths=(/workspace/web /workspace/web-worktrees/*/)
 cfg="$HOME/.claude.json"; tmp="$(mktemp "$cfg.XXXX")"

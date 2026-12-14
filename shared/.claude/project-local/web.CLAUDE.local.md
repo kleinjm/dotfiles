@@ -30,3 +30,7 @@ its test commands.
 ## QA videos
 
 - A QA walk recorded with `playwright-cli` or a Playwright script writes `steps.json` (`[{ "t": <seconds from recording start>, "text": "<the QA step, one spoken sentence>" }]`) as it goes, and is published through `/workspace/dotfiles/locky/bin/qa-narrate <video> steps.json walkthrough.mp4`, which burns in the captions and adds the voice-over. `cloud-handoff` step 5 has the details.
+
+## Rollbar
+
+- Call the Rollbar API directly rather than through the MCP server. The production project token (read and write) is `ROLLBAR_ACCESS_TOKEN` in `/workspace/.secrets/rollbar.env`, bind-mounted so it survives rebuilds. Never print or `cat` it. Load it with `set -a; . /workspace/.secrets/rollbar.env; set +a`, then e.g. `curl -sL -H "X-Rollbar-Access-Token: $ROLLBAR_ACCESS_TOKEN" https://api.rollbar.com/api/1/item_by_counter/<counter>` (verified for production item 675).

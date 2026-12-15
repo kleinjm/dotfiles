@@ -29,7 +29,7 @@ its test commands.
 
 ## QA videos
 
-- A QA walk recorded with `playwright-cli` or a Playwright script writes `steps.json` (`[{ "t": <seconds from recording start>, "text": "<the QA step, one spoken sentence>" }]`) as it goes, and is published through `/workspace/dotfiles/locky/bin/qa-narrate <video> steps.json walkthrough.mp4`, which burns in the captions and adds the voice-over. `cloud-handoff` step 5 has the details.
+- A QA walk recorded with `playwright-cli` or a Playwright script writes `steps.json` (`[{ "t": <seconds from recording start>, "text": "<the action, one spoken sentence>", "expected": "<the result the PR's QA step expects, one spoken sentence>" }]`) as it goes, waits 2 s on each result and again before closing the context (closing at once loses the final result), and is published through `/workspace/dotfiles/locky/bin/qa-narrate <video> steps.json walkthrough.mp4`, which captions and speaks the action, then the expected result. `cloud-handoff` step 5 has the details.
 
 ## Rollbar
 

@@ -3,10 +3,14 @@
 
 usage: qa-narrate VIDEO STEPS OUT.mp4 [--tts auto|piper|flite|none] [--keep DIR]
 
-STEPS is JSON: [{"t": 0.0, "text": "Sign in as the QA admin"}, ...], or JSONL of
-the same objects. "t" is seconds from the start of the recording. When a step's line runs past
-the next step's "t", the video holds its last frame until the line ends, so
-only one voice speaks at a time and each line stays on its step.
+STEPS is JSON, or JSONL of the same objects:
+  [{"t": 0.0, "text": "Click Resend.", "expected": "The task should go back to Pending."}, ...]
+"t" is seconds from the start of the recording, "text" the action and "expected"
+(optional) the result the QA step asks for. Both are captioned and spoken, action
+first. When a step's line runs past the next step's "t", the video holds its last
+frame until the line ends, so only one voice speaks at a time and each line stays
+on its step. The last frame is held for 2 s after the last line and the recording
+have both ended.
 
 TTS, first that works under --tts auto:
   $QA_TTS_CMD  shell command; gets the line on stdin and the WAV path as $1
@@ -25,6 +29,8 @@ import tempfile
 PIPER = ["mise", "x", "uv@latest", "pipx:piper-tts@latest", "--", "piper"]
 VOICE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
 GAP = 0.3
+END_HOLD = 2.0
+MIN_SLOT = 0.1
 VOICE = os.environ.get(
     "PIPER_VOICE",
     os.path.expanduser("~/.local/share/piper-voices/en_US-lessac-medium.onnx"),
@@ -47,7 +53,22 @@ def load_steps(path):
     with open(path) as f:
         raw = f.read().strip()
     steps = json.loads(raw) if raw.startswith("[") else [json.loads(l) for l in raw.splitlines() if l.strip()]
-    return sorted(({"t": float(s["t"]), "text": s["text"].strip()} for s in steps), key=lambda s: s["t"])
+    return sorted(({"t": float(s["t"]), "lines": step_lines(s)} for s in steps), key=lambda s: s["t"])
+
+
+def step_lines(step):
+    lines = [" ".join((step.get(k) or "").split()) for k in ("text", "expected")]
+    return [l if l[-1] in ".!?" else l + "." for l in lines if l]
+
+
+def fit_marks(steps, total):
+    """Give every step at least MIN_SLOT of video, so each one has a frame to hold."""
+    if steps and steps[-1]["t"] >= total:
+        print(f"qa-narrate: the last step is marked at {steps[-1]['t']:.1f}s but the recording ends at {total:.1f}s; its result is probably missing, so record again and wait 2 s before closing the context", file=sys.stderr)
+    limit = total
+    for s in reversed(steps):
+        s["t"] = max(min(s["t"], limit - MIN_SLOT), 0.0)
+        limit = s["t"]
 
 
 def srt_time(sec):
@@ -59,7 +80,7 @@ def write_srt(steps, total, path):
     with open(path, "w") as f:
         for i, s in enumerate(steps):
             end = steps[i + 1]["t"] if i + 1 < len(steps) else total
-            f.write(f"{i + 1}\n{srt_time(s['t'])} --> {srt_time(max(end - 0.05, s['t'] + 0.5))}\n{s['text']}\n\n")
+            f.write(f"{i + 1}\n{srt_time(s['t'])} --> {srt_time(max(end - 0.05, s['t'] + 0.5))}\n{chr(10).join(s['lines'])}\n\n")
 
 
 def ensure_voice():
@@ -114,6 +135,7 @@ def main():
     os.makedirs(work, exist_ok=True)
     steps = load_steps(a.steps)
     src_total = duration(a.video)
+    fit_marks(steps, src_total)
     bounds = [s["t"] for s in steps[1:]] + [src_total]
 
     name, engine = pick_engine(a.tts)
@@ -121,7 +143,7 @@ def main():
     if engine:
         for i, s in enumerate(steps):
             wav = os.path.join(work, f"step-{i + 1}.wav")
-            engine(s["text"], wav)
+            engine(" ".join(s["lines"]), wav)
             clips.append((wav, duration(wav)))
 
     segments = []
@@ -133,15 +155,17 @@ def main():
         hold = max(clips[i][1] + GAP - length, 0.0) if clips else 0.0
         if hold:
             print(f"qa-narrate: step {i + 1} narration ({clips[i][1]:.1f}s) overruns its {length:.1f}s slot; holding the video {hold:.1f}s", file=sys.stderr)
+        if i == len(steps) - 1:
+            hold += END_HOLD
         segments.append((s["t"], bounds[i], hold))
         s["out"] = out_t
         out_t += length + hold
     total = out_t
 
     srt = os.path.join(work, "captions.srt")
-    write_srt([{"t": s["out"], "text": s["text"]} for s in steps], total, srt)
+    write_srt([{"t": s["out"], "lines": s["lines"]} for s in steps], total, srt)
 
-    style = "FontName=DejaVu Sans,FontSize=14,PrimaryColour=&H00FFFFFF,BackColour=&H40000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=24"
+    style = "FontName=DejaVu Sans,FontSize=10,PrimaryColour=&H00FFFFFF,BackColour=&H40000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=24"
     chains = "".join(
         f"[0:v]trim={start}:{end}" + (f",tpad=stop_mode=clone:stop_duration={hold:.3f}" if hold else "") + f",setpts=PTS-STARTPTS[v{i}];"
         for i, (start, end, hold) in enumerate(segments)

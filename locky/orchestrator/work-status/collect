@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Writes the orchestrator's work-status card data: one entry per open worker thread in the web project.
+# Also sends an idle thread whose PRs have all merged one close-out message per PR.
 set -euo pipefail
 
 OUT_DIR=${WORK_STATUS_DIR:-/workspace/web/.bb/status}
@@ -51,7 +52,8 @@ pr_json() {
         }),
         issues: ([.closingIssuesReferences[]? | .number] + [(.body // "") | scan("(?i)(?:fix(?:es)?|close[sd]?|resolve[sd]?|related to|part of|refs?)\\s+\\[?(?:EscrowSafe/web)?#(\\d+)\\b(?!\\]\\([^)]*/pull/)") | .[0] | tonumber] | unique), risk: ((.body // "") | capture("\\*\\*Risk:\\*\\*\\s*(?<r>[^\\n]+)").r? // ""), additions, deletions, updatedAt, mergedAt, author: .author.login }]'
 }
-gh pr list -R "$REPO" --author @me --state open --limit 50 --json "$PR_FIELDS" 2>/dev/null | pr_json > "$tmp/prs.json" || echo '[]' > "$tmp/prs.json"
+open_prs_known=true
+gh pr list -R "$REPO" --author @me --state open --limit 50 --json "$PR_FIELDS" 2>/dev/null | pr_json > "$tmp/prs.json" || { echo '[]' > "$tmp/prs.json"; open_prs_known=false; }
 for b in $branches; do
   gh pr list -R "$REPO" --head "$b" --state all --limit 5 --json "$PR_FIELDS" 2>/dev/null | pr_json > "$tmp/pr1.json"
   jq -s 'add' "$tmp/prs.json" "$tmp/pr1.json" > "$tmp/prs2.json" && mv "$tmp/prs2.json" "$tmp/prs.json"
@@ -88,7 +90,7 @@ bb thread list --json \
     done | jq -s 'sort_by(-.idle_minutes)' > "$tmp/non_web.json"
 
 jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slurpfile p "$tmp/prs_owned.json" \
-  --slurpfile i "$tmp/inbox.json" --slurpfile w "$tmp/worktrees.json" --slurpfile nw "$tmp/non_web.json" --argjson stale_after "${STALE_AFTER_SECONDS:-7200}" --arg at "$(TZ=America/Denver date '+%-I:%M %p %Z')" '
+  --slurpfile i "$tmp/inbox.json" --slurpfile w "$tmp/worktrees.json" --slurpfile nw "$tmp/non_web.json" --argjson stale_after "${STALE_AFTER_SECONDS:-3600}" --arg at "$(TZ=America/Denver date '+%-I:%M %p %Z')" '
   ($p[0] | unique_by(.number)) as $allprs
   | [$t[0][] | . as $th
     | ([$s[0][] | select(.ownerThreadId == $th.id)]) as $sess
@@ -141,12 +143,13 @@ jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slu
       | ([$allprs[] | select(if $th then .owner == $th.id else .head == $wt.branch end)]) as $wprs
       | select(($wprs | length) > 0 and ($wprs | all(.state != "OPEN")) and ($wprs | any(.state == "MERGED")))
       | ($wprs | map(select(.state == "MERGED")) | max_by(.mergedAt)) as $last
-      | select(($last.mergedAt | fromdateiso8601) < ((now - $stale_after)))
       | {worktree: ($wt.path | split("/") | last), path: $wt.path, branch: $wt.branch,
          thread: (if $th then {id: $th.id, title: ($th.title // $th.titleFallback)} else null end),
          prs: [$wprs[] | {number, url, title, mergedAt}], merged_at: $last.mergedAt,
-         hours: (((now - ($last.mergedAt | fromdateiso8601)) / 3600) | floor)})) as $stale
-  | {updated_at: $at, tasks: $tasks, stale_worktrees: $stale, non_web: $nw[0]}' > "$OUT_DIR/work.json.tmp"
+         age: (now - ($last.mergedAt | fromdateiso8601) | floor)}
+      | . + {hours: (.age / 3600 | floor)})) as $merged_worktrees
+  | {updated_at: $at, tasks: $tasks, merged_worktrees: $merged_worktrees,
+     stale_worktrees: ($merged_worktrees | map(select(.age > $stale_after))), non_web: $nw[0]}' > "$OUT_DIR/work.json.tmp"
 mv "$OUT_DIR/work.json.tmp" "$OUT_DIR/work.json"
 
 jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slurpfile p "$tmp/prs_owned.json" \
@@ -159,3 +162,45 @@ jq -n --slurpfile t "$tmp/threads.json" --slurpfile s "$tmp/sessions.json" --slu
   | sort_by([(if .state == "OPEN" then 0 else 1 end), -.number])
   | {updated_at: $at, prs: .}' > "$OUT_DIR/prs.json.tmp"
 mv "$OUT_DIR/prs.json.tmp" "$OUT_DIR/prs.json"
+
+# A failed open-PR query can hide an open PR in a stack, which would make unfinished work look merged.
+[ "$open_prs_known" = true ] || exit 0
+
+PINGS="$OUT_DIR/closeout-pings.jsonl"
+exec 9>"$PINGS.lock"
+flock -n 9 || exit 0
+touch "$PINGS"
+
+closeout_message() {
+  cat <<EOF
+Automated close-out check from the work-status collector, not typed by James. Every PR of this worktree is merged or closed ($1) and no cleanup has happened. This is sent once.
+
+If you already sent the cleanup request and nothing has changed since, reply "already requested" and stop.
+
+Otherwise use the \`land-pr\` skill from step 4. Its close-out check (step 5) covers this thread's own transcript and the GitHub issue: follow-ups, open decisions, a data migration or backfill still to run, open todos.
+- Anything outstanding: send each action only James can take to the orchestrator (\`bb thread tell thr_f2b9jbz4j2 'todo: ...'\`), put each question in the decision inbox, do NOT request cleanup, and stay alive.
+- Nothing outstanding: send the normal cleanup request (step 6).
+EOF
+}
+
+# Skips a thread that is waiting on James or on a cloud session: its work is visibly unfinished.
+jq -c --argjson after "${CLOSEOUT_AFTER_SECONDS:-1800}" --slurpfile sent "$PINGS" --slurpfile i "$tmp/inbox.json" '
+  (.tasks | map({key: .id, value: .}) | from_entries) as $tasks
+  | .merged_worktrees[]
+  | select(.age > $after and .thread != null)
+  | .thread.id as $id
+  | select(any($i[0][]; .thread == $id) | not)
+  | select(any($tasks[$id].sessions[]?; .status == "running" or .status == "requires_action") | not)
+  | [.prs[] | select(.mergedAt != null)] as $merged
+  | select(any($merged[]; .number as $n | any($sent[]; .pr == $n) | not))
+  | {thread: $id, prs: $merged}' "$OUT_DIR/work.json" \
+  | while read -r ping; do
+      id=$(jq -r .thread <<<"$ping")
+      bb thread show "$id" --json 2>/dev/null < /dev/null \
+        | jq -e '.thread | .status == "idle" and .archivedAt == null and .deletedAt == null and (.hasPendingInteraction | not)' > /dev/null || continue
+      # Recorded before sending: a lost ping still shows in red on the card, a repeated one costs a turn every run.
+      jq -c --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '.thread as $t | .prs[] | {pr: .number, thread: $t, at: $at}' <<<"$ping" >> "$PINGS"
+      closeout_message "$(jq -r '[.prs[].url] | join(", ")' <<<"$ping")" \
+        | bb thread tell "$id" --mode auto --message-file - > /dev/null \
+        || echo "close-out message to $id failed" >&2
+    done

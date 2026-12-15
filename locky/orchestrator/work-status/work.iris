@@ -22,7 +22,7 @@
     {(data.stale_worktrees || []).map((w) => (
       <Callout tone="bad" title={"Not cleaned up: " + w.worktree} icon="TriangleAlert">
         <Text>{[("Merged " + w.hours + "h ago: ")].concat(w.prs.map((p) => <Link href={p.url}>{"#" + p.number}</Link>))}</Text>
-        {w.thread ? <Threads ids={[w.thread.id]} /> : <Text muted>No live thread: run the Cleanup steps for this worktree.</Text>}
+        {w.thread ? <Threads ids={[w.thread.id]} /> : <Text muted>No live thread: James decides whether to clean up.</Text>}
       </Callout>
     ))}
     {(data.non_web || []).filter((n) => n.stale).map((n) => (

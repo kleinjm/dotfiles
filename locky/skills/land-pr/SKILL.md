@@ -141,7 +141,26 @@ contributes nothing that is not on `main` — or `git diff HEAD <merge-sha>`
 should show only commits from `main`. If anything is uncommitted, unpushed, or
 genuinely not on `main`, stop and report; do not send the cleanup request.
 
-## 5. Archive this thread's cloud sessions
+## 5. Close-out check, then archive cloud sessions
+
+Cleanup deletes this thread's worktree and archives the thread, so anything still open here is lost with it. Look for outstanding work in all of these:
+
+- **This thread's transcript**, including what compaction dropped (`bb thread log "$BB_THREAD_ID"`): follow-ups promised or deferred, questions James has not answered, post-merge checks not done.
+- **The GitHub issue and its comments**: open sub-issues, unchecked `- [ ]` tasks, and any mention of a backfill or data migration. Check the issue this worktree's PRs implement, not its parent project: the parent's other sub-issues are not this thread's work.
+
+      gh issue view <issue> -R EscrowSafe/web --json state,body,comments
+      gh api graphql -F n=<issue> -f query='query($n:Int!){repository(owner:"EscrowSafe",name:"web"){issue(number:$n){subIssues(first:100){nodes{number title state url}}}}}'
+
+- **The merged PRs**: a data migration or backfill in the diff or body that has not run in production yet.
+- **Open items this thread is waiting on**: `/workspace/dotfiles/locky/orchestrator/todos/todo list` and `~/.bb/skills/decision-inbox/inbox list`, filtered to `$BB_THREAD_ID`.
+
+**Anything outstanding:** do what is this thread's to do. Send each action only James can take to the orchestrator as one line, `bb thread tell thr_f2b9jbz4j2 'todo: <action>'`, unless an open todo already covers it; for a data migration name the exact class. Put each question, including whether an unchecked task is really done or a follow-up can be dropped, in the decision inbox (the `decision-inbox` skill). Then stop without sending the cleanup request: this thread stays alive, and the work card shows it in red until it closes out. That is intended; a lingering thread is safer than a lost follow-up. When the todo is reported done or the question answered, run this step again from the top.
+
+**Nothing outstanding:** go on.
+
+The work-status collector sends an idle thread one close-out message 30 minutes after its PR merged, in case this skill never ran or its wait died. That message means: run this skill from step 4. It comes once per PR, so do not count on a second one.
+
+### Archive the cloud sessions
 
 Skip when `bb wtm cloud list --owner "$BB_THREAD_ID" --json` is empty. Otherwise, for each session, check that every PR it opened is merged or closed (the session page in the sidebar lists them, or `gh pr list -R EscrowSafe/web --head <branch> --state all`). If one is still open, stop and report it. Then:
 
@@ -165,13 +184,15 @@ Send exactly one message:
     Cleanup request from land-pr: <worktree-name>
     PR: <pr-url> (MERGED, <merge-sha>)    one line per PR this worktree landed, the whole stack for a stack
     Thread: <$BB_THREAD_ID>
+    Issue: <issue url, or "none">
+    Close-out check passed: no follow-ups, open decisions, todos, or data migrations left.
     Branch checks passed: clean status, nothing unpushed, every PR merged into origin/main.
     Cloud sessions: <"none", "archived N", or each session renamed [Archive] with its URL>
     EOF2
 
 `<worktree-name>` is `basename "$PWD"`, not the branch name.
 
-The request is the only way the worktree gets cleaned up. Send it whenever this thread's work is finished, including after anything it does past the merge (watching a deploy, checking production, a follow-up question). Saying "the worktree can be cleaned up" in a reply is not a request and is never enough: if this thread did post-merge work, send the request at the end of it.
+The request is the only way the worktree gets cleaned up: the orchestrator never cleans up on its own. Send it once step 5 finds nothing outstanding, including after anything it does past the merge (watching a deploy, checking production, a follow-up question). Saying "the worktree can be cleaned up" in a reply is not a request and is never enough: if this thread did post-merge work, send the request at the end of it.
 
 Then stop. Do not run more commands in the worktree: the orchestrator archives
 this thread and deletes the directory, and a live session in it can recreate
@@ -184,4 +205,5 @@ files under the removed path.
   applied/declined).
 - **Human threads** left for James, each linked — or "none".
 - Cloud sessions archived — or "none" — and any left renamed `[Archive]`, each with its URL.
-- That the cleanup request went to `@thread:<orchestrator>`.
+- That the cleanup request went to `@thread:<orchestrator>`, or what step 5 found
+  outstanding and where each item went.

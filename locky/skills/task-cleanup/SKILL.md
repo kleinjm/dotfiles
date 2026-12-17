@@ -63,7 +63,7 @@ Show these separately rather than guessing.
 
 ## 4. Propose, then apply
 
-Show one table: issue (linked), title, PRs (linked), the reason, and the proposed move. Ask with one numbered question per group. On a yes, set each item's Status to Done!:
+Show one table: issue (linked), title, PRs (linked), the reason, and the proposed move. Ask with one numbered question per group. On a yes, comment `no-qa` on each issue moving to Done! (`gh issue comment <n> -R EscrowSafe/web --body no-qa`), then set its Status to Done!:
 
 ```sh
 gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {

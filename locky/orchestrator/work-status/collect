@@ -178,7 +178,7 @@ Automated close-out check from the work-status collector, not typed by James. Ev
 If you already sent the cleanup request and nothing has changed since, reply "already requested" and stop.
 
 Otherwise use the \`land-pr\` skill from step 4. Its close-out check (step 5) covers this thread's own transcript and the GitHub issue: follow-ups, open decisions, a data migration or backfill still to run, open todos.
-- Anything outstanding: send each action only James can take to the orchestrator (\`bb thread tell thr_f2b9jbz4j2 'todo: ...'\`), put each question in the decision inbox, do NOT request cleanup, and stay alive.
+- Anything outstanding: send each action only James can take to the orchestrator (\`bb thread tell "\$(/workspace/dotfiles/locky/orchestrator/orchestrator-id)" 'todo: ...'\`), put each question in the decision inbox, do NOT request cleanup, and stay alive.
 - Nothing outstanding: send the normal cleanup request (step 6).
 EOF
 }

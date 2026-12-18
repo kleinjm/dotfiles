@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ids=$(bb thread list --project proj_fpsgvqkezg --json \
+  | jq -r '.[] | select(.title == "Main Orchestrator" and .archivedAt == null) | .id')
+count=$(grep -c . <<<"$ids" || true)
+
+if [ "$count" -ne 1 ]; then
+  echo "orchestrator-id: expected 1 unarchived thread titled \"Main Orchestrator\" in proj_fpsgvqkezg, found $count${ids:+: $(echo $ids)}" >&2
+  exit 1
+fi
+echo "$ids"

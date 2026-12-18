@@ -42,7 +42,7 @@ stop and ask James.
 
 Then send the Main Orchestrator exactly one message, and nothing else:
 
-    bb thread tell thr_f2b9jbz4j2 "Cleanup request: $(basename "$repo"), thread $BB_THREAD_ID, commit $sha"
+    bb thread tell "$(/workspace/dotfiles/locky/orchestrator/orchestrator-id)" "Cleanup request: $(basename "$repo"), thread $BB_THREAD_ID, commit $sha"
 
 That request is James's approval for the orchestrator to archive this thread.
 Do not send it while anything is unpushed, uncommitted work of this thread

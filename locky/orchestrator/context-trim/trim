@@ -5,7 +5,7 @@
 set -euo pipefail
 
 PROJECT=proj_fpsgvqkezg
-LIMIT=${CONTEXT_TRIM_TOKENS:-150000}
+LIMIT=${CONTEXT_TRIM_TOKENS:-250000}
 
 threads=$(bb thread list --json | jq -c --arg p "$PROJECT" '.[] | select(.archivedAt == null and .deletedAt == null and .projectId == $p and .status == "idle")')
 

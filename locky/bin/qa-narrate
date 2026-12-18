@@ -139,6 +139,8 @@ def main():
     bounds = [s["t"] for s in steps[1:]] + [src_total]
 
     name, engine = pick_engine(a.tts)
+    if engine is None and a.tts != "none":
+        sys.exit("qa-narrate: no TTS engine worked; fix one above or pass --tts none for a silent video")
     clips = []
     if engine:
         for i, s in enumerate(steps):

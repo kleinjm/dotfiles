@@ -6,8 +6,6 @@
   "author": "James Klein <kleinjm007@gmail.com>",
   "license": "MIT",
   "dependencies": {
-    "coffeelint": "^2.1.0",
-    "coffeelint-prefer-double-quotes": "^0.1.0",
     "neovim": "^5.5.0"
   },
   "resolutions": {

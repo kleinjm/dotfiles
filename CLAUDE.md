@@ -57,8 +57,6 @@ Then configure iTerm2 to use the font: Profiles > Text > Font
 # JavaScript
 npx eslint [files]
 
-# CoffeeScript
-npx coffeelint [files]
 
 # Ruby
 bundle exec rubocop [files]

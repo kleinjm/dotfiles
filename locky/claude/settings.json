@@ -1,7 +1,7 @@
 {
   "model": "opus",
   "env": {
-    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "15"
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "25"
   },
   "permissions": {
     "allow": [

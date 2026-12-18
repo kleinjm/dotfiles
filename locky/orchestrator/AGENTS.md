@@ -80,7 +80,7 @@ Sync it by copying (`cp --remove-destination`), never by symlinking. A symlink b
 
 - **Land PR.** A worker thread runs `/land-pr` to take its PR to merged through Trunk and then sends this thread a cleanup request; the skill is at `locky/skills/land-pr` in dotfiles, symlinked into `~/.bb/skills/`.
 
-- **Token budget.** Each call re-reads the whole thread context, so cost is context size times wakes. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=15` (`locky/claude/settings.json`) compacts sessions early. Automation "Context trim" (`auto_8xgvr0dajdu`, every 15 min, `orchestrator/context-trim/trim`) compacts idle worker threads over 250k tokens; "Orchestrator daily clear" (`auto_6omvs-gvtlu`, 4:00 am) clears idle Orchestrator threads, so state must live in bb, GitHub and the pinned cards, never only in this chat. The genui plugin is disabled; reply with `iris` blocks. Workers message this thread only with cleanup requests (from `land-pr` or `land-repo`), `todo:` actions and answers to its questions.
+- **Token budget.** Each call re-reads the whole thread context, so cost is context size times wakes. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=25` (`locky/claude/settings.json`) compacts sessions early. Automation "Context trim" (`auto_8xgvr0dajdu`, every 15 min, `orchestrator/context-trim/trim`) compacts idle worker threads over 250k tokens; "Orchestrator daily clear" (`auto_6omvs-gvtlu`, 4:00 am) clears idle Orchestrator threads, so state must live in bb, GitHub and the pinned cards, never only in this chat. The genui plugin is disabled; reply with `iris` blocks. Workers message this thread only with cleanup requests (from `land-pr` or `land-repo`), `todo:` actions and answers to its questions.
 
 ## Rules
 

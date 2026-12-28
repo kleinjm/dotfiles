@@ -1,6 +1,6 @@
 ---
 name: decision-inbox
-description: Put a question for James into the shared decision inbox instead of leaving it only in this thread, and answer inbox items from the orchestrator. Use in any EscrowSafe/web worker thread and in the orchestrator for its own questions whenever it stops to ask James something (a major decision in cloud-handoff, a best-of-N pick, a blocked land-pr), and in an Orchestrator thread when a message starts with "inbox answer".
+description: Put a question for James into the shared decision inbox instead of leaving it only in this thread, and answer inbox items from the orchestrator. Use in any EscrowSafe/web worker thread and in the orchestrator for its own questions whenever it stops to ask James something (a major decision in cloud-handoff, a blocked land-pr), and in an Orchestrator thread when a message starts with "inbox answer".
 ---
 
 # Decision inbox

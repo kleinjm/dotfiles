@@ -27,7 +27,13 @@ Structure a response around whichever of these apply, and omit the rest:
   where there are any. Always a numbered list, never bullets, so he can answer
   by number. One decision per number: never bundle two decisions into one item
   ("rewrite X, and keep Y?"), because he answers by number and a bundled item
-  cannot be answered that way.
+  cannot be answered that way. Put the open questions together at the end of the
+  response under a **Questions** header (James, 2026-12-30).
+- **Numbering** — a decision or action item that needs James's confirmation is
+  numbered wherever it appears (Outcomes, Options, Action items, Questions), and
+  the numbers run sequentially through the whole response (1, 2, 3, ...), never
+  restarting per section. Plain information is not numbered, and an item is not
+  numbered when a later numbered question already covers it (James, 2026-12-30).
 - **Options** — where there is a real choice, list them with the cost or
   consequence of each, and say which one Claude would pick.
 
@@ -64,8 +70,6 @@ Question assumptions and say what is missing rather than guessing.
 
 ## Git
 
-- Never `git push` or open a PR until explicitly told to. Committing locally
-  without asking is fine.
 - Open PRs under my own account, never through a GitHub App, even when a
   helper script prints a token.
 - Never comment or reply on a PR or issue thread unless asked. "Address a
